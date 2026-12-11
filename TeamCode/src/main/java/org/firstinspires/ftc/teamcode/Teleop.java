@@ -2,17 +2,11 @@
 */
 package org.firstinspires.ftc.teamcode;
 
-import static org.firstinspires.ftc.teamcode.HardwareSwyftBot.SpindexerState.SPIN_DECREMENT;
-import static org.firstinspires.ftc.teamcode.HardwareSwyftBot.SpindexerState.SPIN_INCREMENT;
-import static org.firstinspires.ftc.teamcode.HardwareSwyftBot.SpindexerState.SPIN_P1;
-import static org.firstinspires.ftc.teamcode.HardwareSwyftBot.SpindexerState.SPIN_P3;
-
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 /**
- * TeleOp for the 2025-2026 FTC DECODE Season
+ * TeleOp for the 2026-2027 FTC BIOBUZZ Season
  */
 //@Disabled
 public abstract class Teleop extends LinearOpMode {
@@ -21,7 +15,8 @@ public abstract class Teleop extends LinearOpMode {
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
-    double  shooterPower = 0.55;  // far shooting default. scale for location.
+    double  shooterPower = 0.71;       // shooting default. scale for location.
+    double  shooterVelocity = 1550.0;  // shooting default. scale for location.
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
@@ -44,7 +39,7 @@ public abstract class Teleop extends LinearOpMode {
     final int DRIVER_MODE_DRV_CENTRIC  = 3;
     int       driverMode               = DRIVER_MODE_STANDARD;
     double    driverAngle              = 0.0;  /* for DRIVER_MODE_DRV_CENTRIC */
-    boolean   wasAutoFar;
+    boolean wasAuto1;
 
     boolean enableOdometry   = true;
     boolean intakeMotorOnFwd = false;
@@ -64,8 +59,10 @@ public abstract class Teleop extends LinearOpMode {
     double    limelightTimestampCurr=0, limelightTimestampPrev=0;
     double    limelightUpdateElapsed=0, limelightUpdateHz=0;
 
+    double    targetAngleDegrees = 0.0; // should equate tp the TURRET_SERVO_INIT in degrees!
+
     /* Declare OpMode members. */
-    HardwareSwyftBot robot = new HardwareSwyftBot();
+    HardwareBuzzBot robot = new HardwareBuzzBot();
     // sets unique behavior based on alliance
     public abstract void setAllianceSpecificBehavior();
 
@@ -96,21 +93,21 @@ public abstract class Teleop extends LinearOpMode {
                 
         // Initialize robot hardware (not autonomous mode)
         robot.init(hardwareMap,false);
-        robot.limelightStart();
+//        robot.limelightStart();
 //      llodo = new LimelightFusedPinpointOdometry(robot.limelight, robot.odom, telemetry, 0.0);
         // Establish whether this is the RED or BLUE alliance
         setAllianceSpecificBehavior();
         // limelight pipelines 6 & 7 filter for the BLUE and RED goal apriltags
 //      robot.limelightPipelineSwitch( (blueAlliance)? 6:7 );
-        robot.limelightPipelineSwitch( 5 ); // use optimized Limelight exposure/gain settings
+//        robot.limelightPipelineSwitch( 5 ); // use optimized Limelight exposure/gain settings
 
         // Initialize driver centric angle based on the alliance color
         driverMode  = DRIVER_MODE_DRV_CENTRIC;
-        wasAutoFar = (boolean) blackboard.getOrDefault("AUTO_WAS_FAR", true);
-        if(wasAutoFar) {
-            driverAngle = (blueAlliance) ? +90.0 : -90.0;  // assumes auto ended from BLUE-FAR or RED-FAR
+        wasAuto1 = (boolean) blackboard.getOrDefault("AUTO_WAS_1", true);
+        if(wasAuto1) {
+            driverAngle = (blueAlliance) ? +90.0 : -90.0;  // assumes auto ended from BLUE1 or RED1
         } else { // both near autonomous start with robot facing toward driver
-            driverAngle = 0.0;                            // assumes auto ended from BLUE-NEAR or RED-NEAR
+            driverAngle = 0.0;                            // assumes auto ended from BLUE2 or RED2
         }
         // Wait for the game to start (driver presses PLAY)
         while (!isStarted()) {
@@ -120,10 +117,6 @@ public abstract class Teleop extends LinearOpMode {
             telemetry.addLine("(to run Teleop without Auto first)");
             // Bulk-refresh the hub data and updates our state machines (spindexer!)
             performEveryLoopTeleop();
-            telemetry.addData("Limelight","x=%.2f y=%.2f  %.2f deg (Apriltag)",
-                    robot.limelightFieldXpos, robot.limelightFieldYpos, robot.limelightFieldAngleDeg );
-            telemetry.addData("  stdev","%.5f %.5f  %.5f",
-                    robot.limelightFieldXstd, robot.limelightFieldYstd, robot.limelightFieldAnglestd );
             telemetry.addData("Pinpoint","x=%.2f y=%.2f  %.2f deg (odom)",
                     robot.robotGlobalXCoordinatePosition, robot.robotGlobalYCoordinatePosition, robot.robotOrientationDegrees );
             telemetry.addData(" "," %.2f in/sec %.2f in/sec %.2f deg/sec",
@@ -133,7 +126,6 @@ public abstract class Teleop extends LinearOpMode {
             if( gamepad1.crossWasPressed() ) {
                 robot.resetEncoders();
                 robot.resetGlobalCoordinatePosition( 0.0, 0.0, 0.0 );
-                autoAimEnabled = true;   // implies teleop without autonomous first (
             }
             // Pause briefly before looping
             idle();
@@ -146,7 +138,7 @@ public abstract class Teleop extends LinearOpMode {
             performEveryLoopTeleop();
 
             // Check for an OFF-to-ON toggle of the gamepad1 TRIANGLE button (toggles SINGLE-MOTOR drive control)
-//          if( gamepad1_triangle_now && !gamepad1_triangle_last)
+//          if( gamepad1.triangleWasPressed())
 //          {
 //              driverMode = DRIVER_MODE_SINGLE_WHEEL; // allow control of individual drive motors
 //          }
@@ -171,7 +163,7 @@ public abstract class Teleop extends LinearOpMode {
                 }
             }
 
-//          telemetry.addData("cross","Toggle Intake");
+            telemetry.addData("cross","Toggle Intake");
 //          telemetry.addData("circle","Robot-centric (fwd/back modes)");
 //          telemetry.addData("square","Driver-centric (set joystick!)");
 //          telemetry.addData("d-pad","Fine control 15%)");
@@ -203,13 +195,10 @@ public abstract class Teleop extends LinearOpMode {
                 } // switch()
             } // processDpadDriveMode
 
-            updateLimelightPinpointOffset();
-
             processCollector();
-            processTurretAutoAimControls();
-            processSpindexer();
-            processShooter();
             processInjector();
+            processShooter();
+            processTurretP();
 
             // Compute current cycle time
             nanoTimePrev = nanoTimeCurr;
@@ -217,71 +206,18 @@ public abstract class Teleop extends LinearOpMode {
             cycleTimeElapsed = (nanoTimeCurr - nanoTimePrev)/ 1000000.0;   // msec
             cycleTimeHz =  1000.0 / cycleTimeElapsed;
 
-            // Compute limelight update rate
-            limelightTimestampPrev = limelightTimestampCurr;
-            limelightTimestampCurr = robot.limelightTimestamp;
-            if( (limelightTimestampCurr > 0) && (limelightTimestampPrev > 0) &&
-                (limelightTimestampCurr > limelightTimestampPrev)) {
-                limelightUpdateElapsed = (limelightTimestampCurr - limelightTimestampPrev) * 1000.0;  // convert to msec
-                limelightUpdateHz = 1000.0 / limelightUpdateElapsed;
-            }
-
             // Update telemetry data
-            telemetry.addData("Limelight","x=%.2f y=%.2f  %.2f deg (Apriltag)",
-                    robot.limelightFieldXpos, robot.limelightFieldYpos, robot.limelightFieldAngleDeg );
-            telemetry.addData("  stdev","%.5f %.5f  %.5f",
-                    robot.limelightFieldXstd, robot.limelightFieldYstd, robot.limelightFieldAnglestd );
             telemetry.addData("Pinpoint","x=%.2f y=%.2f  %.2f deg (odom)",
-                   robot.robotGlobalXCoordinatePosition, robot.robotGlobalYCoordinatePosition, robot.robotOrientationDegrees );
+                    robot.robotGlobalXCoordinatePosition, robot.robotGlobalYCoordinatePosition, robot.robotOrientationDegrees );
             telemetry.addData(" "," %.2f in/sec %.2f in/sec %.2f deg/sec",
-                   robot.robotGlobalXvelocity, robot.robotGlobalYvelocity, robot.robotAngleVelocity );
-            // Show limelight-to-pinpoint offset (press triangle to apply)
-            // Display X and Y offsets with their individual confidence values
-            if( robot.limelightPinpointOffsetXvalid || robot.limelightPinpointOffsetYvalid ) {
-                String xInfo = robot.limelightPinpointOffsetXvalid ?
-                    String.format("X=%.2f(%.5f)", robot.limelightPinpointOffsetX, robot.limelightPinpointOffsetXconfidence) : "X=(none)";
-                String yInfo = robot.limelightPinpointOffsetYvalid ?
-                    String.format("Y=%.2f(%.5f)", robot.limelightPinpointOffsetY, robot.limelightPinpointOffsetYconfidence) : "Y=(none)";
-                telemetry.addData("LL Offset", "%s %s", xInfo, yInfo);
-                telemetry.addData(" ","(press TRI to apply)");
-            } else {
-                telemetry.addData("LL Offset","(none - stop near apriltag)");
-            }
-//          telemetry.addData("Goal", "%s dist: %.2f in, angle: %.2f deg", ((blueAlliance)? "BLUE":"RED"), odoShootDistance, odoShootAngleDeg);
-//          telemetry.addData("Shooter POWER", "%.3f (P1 tri/cross to adjust)", shooterPower);
-//          if(robot.shooterMotorsReady) {
-//              telemetry.addData("Shooter ms to ready ", "%.1f", robot.shooterMotorsTime);
-//          } else {
-//              telemetry.addData("Shooter Target Velocity", "%.1f", robot.shooterTargetVel );
-//          }
-//          telemetry.addData("Shooter Velocity", "%.1f %.1f", robot.shooterMotor1Vel, robot.shooterMotor2Vel );
-//          telemetry.addData("Shooter mA", "%.1f %.1f", robot.shooterMotor1Amps, robot.shooterMotor2Amps );
-//          telemetry.addData("Turret", "set %.3f get %.3f analog %.3f", robot.turretServoSet, robot.turretServoGet, robot.turretServoPos );
-//          telemetry.addData(" ", "in position: %s autoAim: %s",
-//                  ((robot.turretServoIsBusy)? "no":"YES"), ((autoAimEnabled)?"ON":"off") );
-//          telemetry.addData(" manual offset", "%.1f deg", robot.turretManualOffset);
-//          telemetry.addData("Spindexer", "set=%.2f get=%.2f time=%.0f msec",
-//                  robot.spinServoSetPos, robot.getSpindexerPos(), robot.spinServoTime );
-//          telemetry.addData(" ", "delta=%.3f InPos=%s timeout=%.0f msec",
-//                  robot.spinServoDelta, ((robot.spinServoInPos)? "YES":"no"), robot.spinServoTimeout );
-            telemetry.addData("Spindexer ",robot.spinServoCurPos  );
-//          telemetry.addData("Triple-shoot time","%.0f msec", robot.shoot3Time  );
-//          telemetry.addData("Driver Angle", "%.3f deg", driverAngle );
-//          telemetry.addData("IMU Angle", "%.3f deg", robot.headingIMU() );
-//          telemetry.addData("Driver Centric", "%.3f deg", (driverAngle - robot.headingIMU()) );
-//          telemetry.addData( "Presence ", "Left: %d Right: %d",
-//                  (robot.leftBallIsPresent)? 1:0 ,(robot.rightBallIsPresent)? 1 : 0);
-//          telemetry.addData( "Color Hue", "Left: %.1f Right: %.1f",
-//                  robot.readColorSensor(robot.leftBallColorSensor) ,robot.readColorSensor(robot.rightBallColorSensor));
-//          telemetry.addData("Spinventory", "Spindex: %d SpindexL: %d SpindexR: %d SpindexC:%d",
-//                  robot.spindex, robot.spindexerLeft, robot.spindexerRight, robot.spindexerCenter );
-//          telemetry.addData("Spinventory", "Hue: %.1f LeftHue: %.1f RightHue: %.1f",
-//                  robot.ballHueDetected, robot.leftBallHueDetected, robot.rightBallHueDetected );
-//          telemetry.addData("Spinventory", "Left: %s Center: %s Right: %s",
-//              robot.getLeftBall(), robot.getCenterBall(), robot.getRightBall() );
-            telemetry.addLine( (robot.isRobot2)? "Robot2" : "Robot1");
+                    robot.robotGlobalXvelocity, robot.robotGlobalYvelocity, robot.robotAngleVelocity );
+
+            telemetry.addData("Pollen Turret Angle", "%.3f deg (set)", targetAngleDegrees );
+            telemetry.addData("Pollen Turret Angle", "%.3f (set)", robot.turretP.getPosition() );
+            telemetry.addData("Pollen Turret Angle", "%.3f (ana)", robot.turretServoPos );
+            telemetry.addData("Pollen Flywheel Speed", "%.1f deg", shooterVelocity );
+           
             telemetry.addData("CycleTime", "%.1f msec (%.1f Hz)", cycleTimeElapsed, cycleTimeHz);
-//          telemetry.addData("Limelight Rate", "%.1f msec (%.1f Hz)", limelightUpdateElapsed, limelightUpdateHz);
             telemetry.update();
 
             // Pause for metronome tick.  40 mS each cycle = update 25 times a second.
@@ -294,76 +230,26 @@ public abstract class Teleop extends LinearOpMode {
     /*---------------------------------------------------------------------------------*/
     void performEveryLoopTeleop() {
         robot.readBulkData();
-        isAutoShooterSpeedGood = robot.shooterMotorsReady;
+/*      isAutoShooterSpeedGood = robot.shooterMotorsReady;
         robot.processSpindexerMovement();
         robot.processInjectionStateMachine();
         robot.processTripleShotStateMachine();
         robot.processColorShootStateMachine();
         robot.processColorDetection();
         robot.autoSpindexTeleopIfAppropriate();
+
+ */
         if( enableOdometry ) {
             robot.updatePinpointFieldPosition();
-            robot.updateLimelightFieldPosition();
         } // enableOdometry
         // Did we start with a non-zero angle and need to reset?
-        if( gamepad1.touchpadWasPressed() ){
+/*        if( gamepad1.touchpadWasPressed() ){
             // Ensure robot is aligned to 0deg before pressing!
             // (x,y location less critical; can be updated via AprilTag)
             robot.resetGlobalCoordinatePosition( 0.0, 0.0, 0.0 );
         }
-        // Apply the limelight-to-pinpoint offset correction
-        if( gamepad1.triangleWasPressed() ) {
-            if( robot.applyLimelightPinpointOffset() ) {
-                gamepad1.runRumbleEffect(odoUpdateRumble);  // notify driver offset was applied
-            }
-        }
+ */
     } // performEveryLoopTeleop
-
-    /*---------------------------------------------------------------------------------*/
-    // used to dynamically update the pinpoint odometry using AprilTag on the goal
-    void updatePinpointFieldPosition0() {
-        // Ensure we don't get a spurious zero/clear reading
-        boolean canSeeAprilTag = (robot.limelightFieldXpos != 0.0) && (robot.limelightFieldYpos !=0.0);
-        boolean qualityReading = (robot.limelightFieldXstd <= 0.0022) && (robot.limelightFieldYstd <= 0.0027);
-        boolean robotXslow = (Math.abs(robot.robotGlobalXvelocity) < 0.1)? true:false;
-        boolean robotYslow = (Math.abs(robot.robotGlobalYvelocity) < 0.1)? true:false;
-        boolean robotAslow = (Math.abs(robot.robotAngleVelocity)   < 0.1)? true:false;
-        boolean notDriving = (robotXslow && robotYslow && robotAslow)?     true:false;
-        if( canSeeAprilTag && qualityReading && notDriving ) {
-            // We meet the conditions, but only want to update this once (not over and over and over)
-            if( !newPinpointFieldPositionUpdate ) {
-                robot.setPinpointFieldPosition(robot.limelightFieldXpos, robot.limelightFieldYpos);
-                robot.turretManualOffset = 0.0; // we've updated; reset manual offset to zero
-                gamepad1.runRumbleEffect(spindexerRumbleL);  // notify driver it's happening
-                newPinpointFieldPositionUpdate = true;
-            }
-        } else {  // we don't meet the conditions anymore; reset for next time we do
-            newPinpointFieldPositionUpdate = false;
-        }
-    }  // updatePinpointFieldPosition0
-
-    /*---------------------------------------------------------------------------------*/
-    // Calculate the offset between limelight and pinpoint (doesn't apply it)
-    // The offset will be applied when the user presses a button
-    void updateLimelightPinpointOffset() {
-        // Ensure we don't get a spurious zero/clear reading
-        boolean canSeeAprilTag = (robot.limelightFieldXpos != 0.0) && (robot.limelightFieldYpos !=0.0);
-        boolean robotXslow = (Math.abs(robot.robotGlobalXvelocity) < 0.1)? true:false;
-        boolean robotYslow = (Math.abs(robot.robotGlobalYvelocity) < 0.1)? true:false;
-        boolean robotAslow = (Math.abs(robot.robotAngleVelocity)   < 0.1)? true:false;
-        boolean notDriving = (robotXslow && robotYslow && robotAslow)?     true:false;
-
-        if( canSeeAprilTag && notDriving ) {
-            // Calculate the offset between limelight and pinpoint positions
-            // This doesn't apply it yet - just tracks the difference
-            if( robot.updateLimelightPinpointOffsets() && !newPinpointFieldPositionUpdate ) {
-                gamepad1.runRumbleEffect(odoUpdateRumble);  // notify driver offset is ready
-                newPinpointFieldPositionUpdate = true;
-            }
-        } else {  // we don't meet the conditions anymore; reset flag for next reading
-            newPinpointFieldPositionUpdate = false;
-        }
-    }  // updateLimelightPinpointOffset
 
     /*---------------------------------------------------------------------------------*/
     /*  TELE-OP: Mecanum-wheel drive control using Dpad (slow/fine-adjustment mode)    */
@@ -609,7 +495,6 @@ public abstract class Teleop extends LinearOpMode {
 
     /*---------------------------------------------------------------------------------*/
     void processCollector() {
-        // Check for an OFF-to-ON toggle of the gamepad2 CROSS button (toggles INTAKE on/off)
         if( gamepad2.crossWasPressed() )
         {
             if (intakeMotorOnFwd == false){
@@ -642,97 +527,49 @@ public abstract class Teleop extends LinearOpMode {
     } // processCollector
 
     /*---------------------------------------------------------------------------------*/
-    void processSpindexer() {
-        boolean safeToSpindex    = (robot.getInjectorAngle() <= robot.LIFT_SERVO_RESET_ANG);
-        boolean leftTriggerHeld  = (gamepad2.left_trigger  > 0.25)? true:false;
-        boolean rightTriggerHeld = (gamepad2.right_trigger > 0.25)? true:false;
-        if( !safeToSpindex ) return;
-        // Rotate spindexer RIGHT one FULL position?
-        if( gamepad2.rightBumperWasPressed() ) {
-            if (robot.spinServoCurPos != SPIN_P1)
-                robot.spinServoSetPosition( SPIN_DECREMENT );
-            else
-                gamepad2.runRumbleEffect(spindexerRumbleL);
-        }
-        // Rotate spindexer LEFT one FULL position?
-        else if( gamepad2.leftBumperWasPressed() ) {
-            if( robot.spinServoCurPos != SPIN_P3 )
-                robot.spinServoSetPosition( SPIN_INCREMENT );
-            else
-                gamepad2.runRumbleEffect(spindexerRumbleR);
-        }
-        // Temporarily rotate spindexer RIGHT one HALF position?
-        else if( (rightTriggerHeld == true) && (robot.spinServoMidPos == false) ) {
-           robot.spinServoSavPos = robot.spinServoCurPos;  // save current position
-           HardwareSwyftBot.SpindexerState leftHalf = robot.whichSpindexerHalfPosition( SPIN_DECREMENT );
-           robot.spinServoSetPosition( leftHalf );
-           robot.spinServoMidPos = true;  // remember to undo!
-        }
-        // Temporarily rotate spindexer LEFTT one HALF position?
-        else if( (leftTriggerHeld == true) && (robot.spinServoMidPos == false) ) {
-           robot.spinServoSavPos = robot.spinServoCurPos;  // save current position
-            HardwareSwyftBot.SpindexerState rightHalf = robot.whichSpindexerHalfPosition( SPIN_INCREMENT );
-           robot.spinServoSetPosition( rightHalf );
-           robot.spinServoMidPos = true;  // remember to undo!
-        }
-        // Do we need to RESTORE from a temporary half position?
-        else if( (robot.spinServoMidPos == true) && (leftTriggerHeld == false) && (rightTriggerHeld == false)) {
-            robot.spinServoSetPosition( robot.spinServoSavPos );
-            robot.spinServoMidPos = false;
-        }
-    } // processSpindexer
-
-    /*---------------------------------------------------------------------------------*/
     void processShooter() {
         // Check for an OFF-to-ON toggle of the gamepad2 CIRCLE button (toggles SHOOTER on/off)
         if( gamepad2.circleWasPressed() )
         {
             if (shooterMotorsOn == false){
-                robot.shooterMotorsSetPower( shooterPower );
+//              robot.shooterMotorsSetPower( shooterPower );
+                robot.shooterMotorsSetVelocity( shooterVelocity );
                 shooterMotorsOn = true;
             } else {
-                robot.shooterMotorsSetPower( 0.0 );
+//              robot.shooterMotorsSetPower( 0.0 );
+                robot.shooterMotorsSetVelocity( 0.0 );
                 shooterMotorsOn = false;
             }
         }
+        // give driver a way to tweak shooter power
+        if( gamepad1.rightBumperWasPressed() ) {
+            shooterVelocity += 10.0;
+            robot.shooterMotorsSetVelocity( shooterVelocity );
+        }
+        else if( gamepad1.leftBumperWasPressed() ) {
+            shooterVelocity -= 10.0;
+            robot.shooterMotorsSetVelocity( shooterVelocity );
+        }
+        
     } // processShooter
 
     /*---------------------------------------------------------------------------------*/
-     void processTurretAutoAimControls() {
-        // Do we want to use them? (so long as the button is held...)
-        if( autoAimEnabled ) {
-            // Ensure updatePinpointFieldPosition() already processed in performEveryLoopTeleop()!
-            // Use the latest coordinates to compute the auto-aim parameters
-    
- /* Call robot.processTurretAutoAim( (blueAlliance)? Alliance.BLUE:Alliance.RED ) here once it's fixed */          
- 
-            odoShootDistance = robot.getShootDistance( (blueAlliance)? Alliance.BLUE : Alliance.RED );
-            odoShootAngleDeg = robot.getShootAngleDeg( (blueAlliance)? Alliance.BLUE : Alliance.RED );
-            // set the turret angle and shooter power
-            isAutoShooterAngleGood = robot.setTurretAngle(odoShootAngleDeg);
-            shooterPower = robot.computeShooterPower(odoShootDistance);
-            if(shooterMotorsOn) {
-                robot.shooterMotorsSetPower(shooterPower);
+    void processInjector() {
+        // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
+        if( gamepad2.triangleWasPressed() )
+        {
+            if( robot.injectorServoPon ) {
+                robot.injectorServoP.setPower(0.0);
+                robot.injectorServoPon = false;
+            } else {
+                robot.injectorServoP.setPower(1.0);
+                robot.injectorServoPon = true;
             }
-        } // autoAimEnabled
-        else {
-            // We're not going to use it to auto-aim, but still compute it for telemetry
-            odoShootDistance = robot.getShootDistance( (blueAlliance)? Alliance.BLUE : Alliance.RED );
-            odoShootAngleDeg = robot.getShootAngleDeg( (blueAlliance)? Alliance.BLUE : Alliance.RED );
-        }
-        // Has something gone wrong and we want to reset to manual straight-on mode?
-        if (gamepad1.leftBumperWasPressed()) {
-            autoAimEnabled = true;
-        }
-        else if (gamepad1.rightBumperWasPressed()) {
-            // reset turret to the center and reset shooter power to FAR zone
-            autoAimEnabled = false;
-            robot.turretServoSetPosition(robot.TURRET_SERVO_INIT);
-            shooterPower = 0.55;
-            if(shooterMotorsOn) {
-                robot.shooterMotorsSetPower(shooterPower);
-            }
-        }
+        } // triangle
+    } // processInjector
+
+    /*---------------------------------------------------------------------------------*/
+     void processTurretP() {
         // Does the driver want a manual adjustment of the auto-aim angle?
         leftTriggerPressLast  = leftTriggerPressNow;
         leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
@@ -740,13 +577,18 @@ public abstract class Teleop extends LinearOpMode {
         rightTriggerPressNow  = (gamepad1.right_trigger > 0.25);
 
         if( leftTriggerPressNow && !leftTriggerPressLast  ) {
-            robot.turretManualOffset += 3.0; // degrees
-            if( robot.turretManualOffset > 15.0 ) robot.turretManualOffset = 15.0;
+            targetAngleDegrees -= 5.0; // degrees
+            if( targetAngleDegrees < robot.TURRET_SERVO_P90_DEG ) targetAngleDegrees = robot.TURRET_SERVO_P90_DEG;
         } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
-            robot.turretManualOffset -= 3.0; // degrees
-            if( robot.turretManualOffset < -15.0 ) robot.turretManualOffset = -15.0;
+            targetAngleDegrees += 5.0; // degrees
+            if( targetAngleDegrees > robot.TURRET_SERVO_N90_DEG ) targetAngleDegrees = robot.TURRET_SERVO_N90_DEG;
         }
-    } // processTurretAutoAimControls
+        // give driver a way to reset turret to 0deg
+        if( gamepad1.triangleWasPressed() || gamepad1.crossWasPressed() ) {
+            targetAngleDegrees = 0.0;
+        }
+        robot.setTurretAngleP(targetAngleDegrees);
+    } // processTurretP
 
     /*---------------------------------------------------------------------------------*/
     void ensureShooterCollectorBothOn() {
@@ -765,100 +607,5 @@ public abstract class Teleop extends LinearOpMode {
        }
     } // ensureShooterCollectorBothOn
 
-    /*---------------------------------------------------------------------------------*/
-    void processInjector() {
-        // Has the spindexer achieved one of the 3 valid shooting positions?
-        boolean safeToInject = (robot.spinServoInPos && !robot.spinServoMidPos)? true:false;
-        // Is the operator attempting to shoot? (either single or triple)
-        boolean shootSingle = gamepad2.triangleWasPressed();//only query this once per cycle!
-        boolean shootTriple = gamepad2.dpadUpWasPressed();
-        boolean shootPurple = gamepad2.dpadLeftWasPressed();
-        boolean shootGreen  = gamepad2.dpadRightWasPressed();
-        boolean tryToShoot  = (shootSingle || shootTriple || shootPurple || shootGreen);
-        //------------------------------------------------------------------------------
-        // Is an automated function already underway? (let it finish!)
-        if( robot.currentShoot3state != HardwareSwyftBot.Shoot3state.SHOOT3_IDLE ) {
-           // DPAD DOWN cancels/resets triple-shot
-           if( gamepad2.dpadDownWasPressed() ) {
-               robot.abortTripleShotStateMachine();
-           }
-           return;
-        }
-        if( robot.currentShootCstate != HardwareSwyftBot.ShootCstate.SHOOTC_IDLE ) {
-           // DPAD DOWN cancels/resets color shoot
-           if( gamepad2.dpadDownWasPressed() ) {
-              robot.abortColorShootStateMachine();
-           }
-            return;
-        }
-        //------------------------------------------------------------------------------
-        // Is the robot too close to the goal to shoot?
-        boolean tooCloseToShoot = (odoShootDistance < MIN_SHOOT_DISTANCE_INCHES);
-        // Pass this to the hardware class so the LED color can be set
-        robot.setGoodFieldPosition( !tooCloseToShoot );
-        // If we're too close and they don't see the LEDs, rumble the gamepad
-        if( tryToShoot && tooCloseToShoot ) {
-            // notify both players robot is too close to shoot
-            gamepad1.runRumbleEffect( tooCloseRumbleLR );
-            gamepad2.runRumbleEffect( tooCloseRumbleLR );
-        }
-        //------------------------------------------------------------------------------
-        // Translate shootPurple or shootGreen into a simple ShootSingle if
-        // the desired ball color is already in the center spot
-        if( shootPurple && (robot.getCenterBall() == HardwareSwyftBot.Ball.Purple) ) {
-            shootSingle = true;
-            shootPurple = false;
-        }
-        else if( shootGreen && (robot.getCenterBall() == HardwareSwyftBot.Ball.Green) ) {
-            shootSingle = true;
-            shootGreen = false;
-        }
-        //------------------------------------------------------------------------------
-        // TRIANGLE button is a single-shot command
-        if( shootSingle && safeToInject && !tooCloseToShoot ) {
-            // Ensure an earlier injection request isn't already underway
-            if ((robot.liftServoBusyU == false) && (robot.liftServoBusyD == false) && robot.spinServoInPos) {
-                robot.startInjectionStateMachine();
-            }
-        } // TRIANGLE
-        //------------------------------------------------------------------------------
-        // DPAD UP is the triple-shot command
-        else if( shootTriple && safeToInject && !tooCloseToShoot ) {
-            ensureShooterCollectorBothOn();
-            // verify one last time we're not auto-spindexing
-            if( robot.spinServoInPos ) {
-                // start pew-pew-pew
-                robot.startTripleShotStateMachine();
-            }
-        }  // DPAD UP
-        //------------------------------------------------------------------------------
-        // DPAD LEFT is the shoot-purple command
-        else if( shootPurple && safeToInject && !tooCloseToShoot ) {
-            // Only act if we actually have a PURPLE ball
-            if( robot.spinventoryIncludesColor( HardwareSwyftBot.Ball.Purple ) )
-            {
-               ensureShooterCollectorBothOn();
-               // spindex to PURPLE and shoot
-               robot.startColorShootStateMachine( HardwareSwyftBot.Ball.Purple );
-            }
-            else {
-                gamepad2.runRumbleEffect(spindexerRumbleL);
-            }
-        } // DPAD LEFT
-        //------------------------------------------------------------------------------
-        // DPAD RIGHT is the shoot-green command
-        else if( shootGreen && safeToInject && !tooCloseToShoot ) {
-            // Only act if we actually have a GREEN ball
-            if( robot.spinventoryIncludesColor( HardwareSwyftBot.Ball.Green ) )
-            {
-               ensureShooterCollectorBothOn();
-               // spindex to GREEN and shoot
-               robot.startColorShootStateMachine( HardwareSwyftBot.Ball.Green );
-            }
-            else {
-                gamepad2.runRumbleEffect(spindexerRumbleR);
-            }
-        }
-    } // processInjector
 
 } // Teleop

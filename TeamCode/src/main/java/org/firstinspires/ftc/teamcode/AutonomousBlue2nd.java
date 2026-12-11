@@ -1,0 +1,104 @@
+/* FTC Team 7572 - Version 1.0 (11/07/2026)
+ */
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+
+/**
+ */
+@Autonomous(name="BLUE Shoot 2nd", group="7592", preselectTeleOp = "Teleop-Blue")
+//@Disabled
+public class AutonomousBlue2nd extends AutonomousBase {
+
+    // These constants define the desired driving/control characteristics
+    // The can/should be tweaked to suite the specific robot drivetrain.
+    static final boolean DRIVE_Y = true;    // Drive forward/backward
+    static final boolean DRIVE_X = false;   // Drive right/left (not DRIVE_Y)
+
+    @Override
+    public void runOpMode() throws InterruptedException {
+
+        // Initialize robot hardware (autonomous mode)
+        telemetry.addData("State", "Initializing (please wait)");
+        telemetry.update();
+        robot.init(hardwareMap,true);
+        redAlliance  = false;
+        runningAutonomous1 = false;
+        blackboard.put("AUTO_WAS_1",false);
+
+        robot.limelightPipelineSwitch( 0 );  // see robot.APRILTAG_PIPELINE
+        robot.limelightStart();  // Start polling for data (skipping this has getLatestResult() return null results)
+
+        // Wait for the game to start (driver presses PLAY).  While waiting, poll for options
+        while (!isStarted()) {
+            // Do we need to change any of the other autonomous options?
+            processAutonomousInitMenu(false);  // not auto5 start position
+            // Pause briefly before looping
+            idle();
+        } // !isStarted
+
+        //---------------------------------------------------------------------------------
+        if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
+            // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
+            mainAutonomous();
+        }
+
+        robot.limelightStop();
+        
+        telemetry.addData("Program", "Complete");
+        telemetry.update();
+
+    } /* runOpMode() */
+
+    /*--------------------------------------------------------------------------------------------*/
+    /* Autonomous Shoot First (symmetric for RED or BLUE)                                         */
+    /*   1 Score preloads                                                                         */
+    /*   2 Collect from tick marks (1, 2)                                                         */
+    /*   3 Drive back to launch zone                                                              */
+    /*   4 Score collected balls                                                                  */
+    /*--------------------------------------------------------------------------------------------*/
+    private void mainAutonomous() {
+        double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
+        double shooterVelocity = 1610.0;     // shoot 2nd hive pollen preload angle
+
+        // Start the autonomous timer so we know how much time is remaining when cycling samples
+        autonomousTimer.reset();
+
+        // Turn on shooter to ramp up to speed
+        robot.shooterMotorsSetVelocity( shooterVelocity );
+        robot.setTurretAngleP(targetAngleDegrees);
+
+        // give the flywheel 3sec to spin up
+        sleep( 3000 );
+
+        // Wait for hive to tip and then score
+        while( robot.blueAudienceUp ==false ){
+            sleep(100);
+            performEveryLoopAuto();
+        }
+
+        // Do we pause before shooting?
+        if( waitBeforePL > 0 ) {
+            sleep( waitBeforePL * 500 );
+        }
+
+        // Shoot the 4 preload balls (10sec)
+        robot.injectorServoP.setPower(1.0);
+        sleep( 10000 );
+
+        // shut off shooter/injector
+        robot.shooterMotorsSetVelocity( 0.0 );
+        robot.setTurretAngleP(0.0);
+
+        // Drive to parking area; strafe into position safely
+        driveToPosition(10.0, 0.0, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(15.5, -25.0, +90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(10.6, -50.0, +90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+
+        // ensure motors are turned off even if we run out of time
+        robot.driveTrainMotorsZero();
+        sleep(1000);
+    } // mainAutonomous
+
+} /* AutonomousBlue2nd */
