@@ -40,7 +40,8 @@ public class AutonomousBlue2nd extends AutonomousBase {
 
         // set starting position
         robot.resetGlobalCoordinatePosition(-62.2, -6.2, 0.00);
-                //---------------------------------------------------------------------------------
+
+        //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
             // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
             mainAutonomous();

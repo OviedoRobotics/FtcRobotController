@@ -21,7 +21,7 @@ public abstract class Teleop extends LinearOpMode {
     double  odoShootAngleDeg = 0.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
-    boolean autoAimEnabled         = false;  // wait until we move to avoid early PLAY button movement penalty
+    boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
     double MIN_SHOOT_DISTANCE_INCHES = 40; // minimum distance [inches]required to shoot
 
     boolean leftTriggerPressNow   = false;
@@ -582,7 +582,7 @@ public abstract class Teleop extends LinearOpMode {
         rightTriggerPressNow  = (gamepad1.right_trigger > 0.25);
 
         if( leftTriggerPressNow && !leftTriggerPressLast  ) {
-            targetAngleDegrees -= 5.0; // degrees
+          targetAngleDegrees -= 5.0; // degrees
         } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
             targetAngleDegrees += 5.0; // degrees
         }
@@ -595,8 +595,7 @@ public abstract class Teleop extends LinearOpMode {
              targetAngleDegrees = -robot.robotOrientationDegrees; // robot.turretPanglelOffset
          }
 
-         robot.setTurretAngleP(targetAngleDegrees);
-
+        robot.setTurretAngleP(targetAngleDegrees);
     } // processTurretP
 
     /*---------------------------------------------------------------------------------*/

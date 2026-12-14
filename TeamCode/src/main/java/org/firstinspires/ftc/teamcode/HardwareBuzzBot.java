@@ -192,15 +192,15 @@ public class HardwareBuzzBot
     public boolean     turretNrangeLimited = false; // Are we unable to achieve the angle autoaim wants?
 
     // NOTE: Although the turret can spin +/-180deg, we may want to limit to less due to cable management
-    public final static double TURRETP_SERVO_MAXH     = 0.983;    // HARDWARE MAXIMUM
+    public final static double TURRETP_SERVO_MAXH     = 0.972;    // HARDWARE MAXIMUM
     public final static double TURRETP_SERVO_MAXH_DEG = +180.00; 
-    public final static double TURRETP_SERVO_MAXU     = 0.741;    // USER MAXIMUM
+    public final static double TURRETP_SERVO_MAXU     = 0.730;    // USER MAXIMUM
     public final static double TURRETP_SERVO_MAXU_DEG = +90.00;
-    public final static double TURRETP_SERVO_INIT     = 0.500;    // centered at 0 deg
-    public final static double TURRETP_SERVO_OFFSET   = 0.000;    // if 0.500 isn't perfectly straight forward
-    public final static double TURRETP_SERVO_MINU     = 0.259;    // USER MINIMUM
+    public final static double TURRETP_SERVO_INIT     = 0.495;    // centered at 0 deg
+    public final static double TURRETP_SERVO_OFFSET   = -0.000;   // if 0.500 isn't perfectly straight forward
+    public final static double TURRETP_SERVO_MINU     = 0.257;    // USER MINIMUM
     public final static double TURRETP_SERVO_MINU_DEG = -90.00;
-    public final static double TURRETP_SERVO_MINH     = 0.017;    // HARDWARE MINIMUM
+    public final static double TURRETP_SERVO_MINH     = 0.013;    // HARDWARE MINIMUM
     public final static double TURRETP_SERVO_MINH_DEG = -180.00;
 
     public final static double TURRETN_SERVO_MAXH     = 1.000;    // HARDWARE MAXIMUM
@@ -217,8 +217,8 @@ public class HardwareBuzzBot
     // Axon MAX servo:  0..1 = 350 degrees
     // Axon Overdrive: 3.2:1 (48-tooth servo gear driving a 15-tooth pinion gear) = 1120 degrees
     // goBilda Turret: 2.75:1 (64-tooth servo gear driving a 176-tooth turret) = 407.27 degrees
-//  public double TURRET_CTS_PER_DEG = 0.0024553571428571; // 1.0 / 407.27
-    public double TURRET_CTS_PER_DEG = 0.00268156425;
+//  public double TURRET_CTS_PER_DEG = 0.0024553571428571; // 1.0/407.27
+    public double TURRET_CTS_PER_DEG = 0.0026638888888889;
 
     //====== goBilda Prism LED CONTROLLER (controlled via I2C cable) =====
 /*
