@@ -164,30 +164,61 @@ public class HardwareBuzzBot
     // 3 iterations is more than enough for convergence (runs in microseconds)
     private static final int VELOCITY_COMPENSATION_ITERATIONS = 3;
 
-    //====== TURRET 5-turn SERVOS =====
-    public Servo turretP = null;
+    //====== TURRET SERVOS (Axon MAX with gearbox) =====
+    public Servo       turretPservo = null;
+    public Servo       turretNservo = null;
 
-    public AnalogInput turretServoPos1 = null;
-    public AnalogInput turretServoPos2 = null;
+    public AnalogInput turretPanalogV = null;
+    public AnalogInput turretNanalogV = null;
 
-    public double     turretServoSet    = 0.0;  // 5-turn servo commanded setpoint
-    public double     turretServoGet    = 0.0;  // 5-turn servo queried setpoint
-    public double     turretServoPos    = 0.0;  // 5-turn servo position (analog feedback)
-    public boolean    turretInPos       = false; // Has turret moved to the commanded servo position? 
-    public boolean    turretServoIsBusy = false; // are we still moving toward position?
-    public boolean    turretRangeLimited = false; // are we unable to achieve the angle autoaim wants?
+    //----- POLLEN TURRET SERVO VARIABLES -----
+    public double      turretPservoSet     = 0.0;   // Axon servo commanded setpoint (0..1)
+    public double      turretPservoGet     = 0.0;   // Axon servo queried setpoint (0..1)
+    public double      turretPservoCur     = 0.0;   // Axon servo current position (0..1)
+    public double      turretPservoAng     = 0.0;   // Axon servo current angle (degrees)
+    public double      turretPanglelOffset = 0.0;   // for when auto-aim gets off (before we recalibrate)
+    public boolean     turretPservoBusy    = false; // Are we  moving toward a new angle?
+    public boolean     turretPinPos        = false; // Have we achieved the new angle (within tolerance)
+    public boolean     turretPrangeLimited = false; // Are we unable to achieve the angle autoaim wants?
 
-    public double     turretManualOffsetP = 0.0; // for when auto-aim gets off (before we recalibrate)
+    //----- NECTAR TURRET SERVO VARIABLES -----
+    public double      turretNservoSet     = 0.0;   // Axon servo commanded setpoint (0..1)
+    public double      turretNservoGet     = 0.0;   // Axon servo queried setpoint (0..1)
+    public double      turretNservoCur     = 0.0;   // Axon servo current position (0..1)
+    public double      turretNservoAng     = 0.0;   // Axon servo current angle (degrees)
+    public double      turretNanglelOffset = 0.0;   // for when auto-aim gets off (before we recalibrate)
+    public boolean     turretNservoBusy    = false; // Are we  moving toward a new angle?
+    public boolean     turretNinPos        = false; // Have we achieved the new angle (within tolerance)
+    public boolean     turretNrangeLimited = false; // Are we unable to achieve the angle autoaim wants?
 
-    // NOTE: Although the turret can spin +/-180deg, the cable blocks the shooter hood exit
-    public final static double TURRET_SERVO_P90  = 0.000;   // +90 deg
-    public final static double TURRET_SERVO_P90_DEG = -81.36;
-    public final static double TURRET_SERVO_INIT = 0.500;   //   0 deg
-    public final static double TURRET_SERVO_N90  = 1.000;   // -90 deg
-    public final static double TURRET_SERVO_N90_DEG = 88.65;
-    public final static double TURRET_P_OFFSET = 0.000; // POLLEN offset to point straight forward
+    // NOTE: Although the turret can spin +/-180deg, we may want to limit to less due to cable management
+    public final static double TURRETP_SERVO_MAXH     = 0.983;    // HARDWARE MAXIMUM
+    public final static double TURRETP_SERVO_MAXH_DEG = +180.00; 
+    public final static double TURRETP_SERVO_MAXU     = 0.741;    // USER MAXIMUM
+    public final static double TURRETP_SERVO_MAXU_DEG = +90.00;
+    public final static double TURRETP_SERVO_INIT     = 0.500;    // centered at 0 deg
+    public final static double TURRETP_SERVO_OFFSET   = 0.000;    // if 0.500 isn't perfectly straight forward
+    public final static double TURRETP_SERVO_MINU     = 0.259;    // USER MINIMUM
+    public final static double TURRETP_SERVO_MINU_DEG = -90.00;
+    public final static double TURRETP_SERVO_MINH     = 0.017;    // HARDWARE MINIMUM
+    public final static double TURRETP_SERVO_MINH_DEG = -180.00;
 
-    public double TURRET_CTS_PER_DEG = (TURRET_SERVO_N90 - TURRET_SERVO_P90)/170.0; // 0.001647
+    public final static double TURRETN_SERVO_MAXH     = 1.000;    // HARDWARE MAXIMUM
+    public final static double TURRETN_SERVO_MAXH_DEG = +180.00; 
+    public final static double TURRETN_SERVO_MAXU     = 0.779;    // USER MAXIMUM
+    public final static double TURRETN_SERVO_MAXU_DEG = +90.00; 
+    public final static double TURRETN_SERVO_INIT     = 0.500;    // centered at 0 deg
+    public final static double TURRETN_SERVO_OFFSET   = 0.000;    // if 0.500 isn't perfectly straight forward
+    public final static double TURRETN_SERVO_MINU     = 0.221;    // USER MINIMUM
+    public final static double TURRETN_SERVO_MINU_DEG = -90.00;
+    public final static double TURRETN_SERVO_MINH     = 0.000;    // HARDWARE MINIMUM
+    public final static double TURRETN_SERVO_MINH_DEG = -180.00;
+
+    // Axon MAX servo:  0..1 = 350 degrees
+    // Axon Overdrive: 3.2:1 (48-tooth servo gear driving a 15-tooth pinion gear) = 1120 degrees
+    // goBilda Turret: 2.75:1 (64-tooth servo gear driving a 176-tooth turret) = 407.27 degrees
+//  public double TURRET_CTS_PER_DEG = 0.0024553571428571; // 1.0 / 407.27
+    public double TURRET_CTS_PER_DEG = 0.00268156425;
 
     //====== goBilda Prism LED CONTROLLER (controlled via I2C cable) =====
 /*
@@ -195,24 +226,7 @@ public class HardwareBuzzBot
     // Create individual objects (called Animations) for each LED using SOLID pattern (no blink/animation)
     // and populate with default/starting colors
     //    LED 0 = Spinventory LEFT   contents (white=empty; purple/green=ball)
-    //    LED 1 = Spinventory CENTER contents (white=empty; purple/gree    // NOTE: Although the turret can spin to +180deg, the cable blocks the shooter hood exit
-    //    // once you reach +55deg, so that's our effect MAX turret angle on the right side.
-    //    public final static double TURRET_SERVO_MAX2 = 0.93;  // +180 deg (turret max)
-    //    public final static double TURRET_SERVO_P90  = 0.668; // +90 deg (R1)
-    ////  public final static double TURRET_SERVO_P90  = 0.650; //         (R2)
-    //    public final static double TURRET_SERVO_MAX  = 0.64;  // +53 deg
-    //    public final static double TURRET_SERVO_INIT = 0.49;  //   0 deg
-    //    public final static double TURRET_SERVO_N90  = 0.265; // -90 deg (R1)
-    ////  public final static double TURRET_SERVO_N90  = 0.345; //         (R2)
-    //    public final static double TURRET_SERVO_MIN  = 0.06;  // -180deg
-    //    public final static double TURRET_CTS_PER_DEG_R1 = (0.668 - 0.265)/180.0; // =(+90 - -90)/180
-    //    public final static double TURRET_CTS_PER_DEG_R2 = (0.650 - 0.345)/180.0; // =(+90 - -90)/180
-    //
-    //    public final static double TURRET_R1_OFFSET = -0.005; // ROBOT1 offset to align with reference
-    //    public final static double TURRET_R2_OFFSET = -0.000; // ROBOT2 offset to align with reference
-    //
-    //    //===== These get populated after IMU init, when we know if we're ROBOT1 or ROBOT2
-    //    public double TURRET_CTS_PER_DEG;    // = (TURRET_SERVO_P90 - TURRET_SERVO_N90)/180.0;n=ball)
+    //    LED 1 = Spinventory CENTER contents (white=empty; purple/green
     //    LED 2 = Spinventory RIGHT  contents (white=empty; purple/green=ball)
     //    LEDs 3-5 = Shoot Status (yellow=not-ready; blue=ready)
     PrismAnimations.Solid ledLeftBall   = new PrismAnimations.Solid(Color.WHITE,10,  0, 0);
@@ -222,7 +236,7 @@ public class HardwareBuzzBot
     PrismAnimations.Solid ledLowBattery = new PrismAnimations.Solid(Color.ORANGE,  100,  0, 5);
     public boolean        shootReadyPrev = false;  // Track changes in ShootReady status so
     public boolean        shootReadyNow  = false;  // we know when to update the LED colors
-    public boolean        goodFieldPosition = false; // Are we too close to shoot into the goal?
+    public boolean        goodFieldPosition = false; // Are we too close to shoot into the hive?
 */
     /* local OpMode members. */
     protected HardwareMap hwMap = null;
@@ -254,7 +268,7 @@ public class HardwareBuzzBot
         //--------------------------------------------------------------------------------------------
         // Locate the odometry controller in our hardware settings
         odom = hwMap.get(GoBildaPinpointDriver.class,"odom");  // Expansion Hub I2C port 1
-        odom.setOffsets(-68.72, -164.44, DistanceUnit.MM);     // odometry pod x,y offsets relative center of robot
+        odom.setOffsets(-68.22, -164.44, DistanceUnit.MM);     // odometry pod x,y offsets relative center of robot
         odom.setEncoderResolution( GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD ); // 4bar pods
         odom.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
                                   GoBildaPinpointDriver.EncoderDirection.REVERSED);
@@ -348,17 +362,18 @@ public class HardwareBuzzBot
         shooterMotorN.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         shooterMotorN.setZeroPowerBehavior( DcMotor.ZeroPowerBehavior.FLOAT);
         PIDFCoefficients nectarPIDF = new PIDFCoefficients( 220, 0, 0, 12.8 );
-        shooterMotorP.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, nectarPIDF);
+        shooterMotorN.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, nectarPIDF);
 
         //--------------------------------------------------------------------------------------------
         // Initialize the servos that rotate the turrets
-        // 0 = turretP
+        // 0 = turretPservo
         // 1 =
-        // 2 = turretN
+        // 2 = turretNservo
         // 3 =
-        turretP = hwMap.servo.get("turretP");                    // servo port 0 (Control Hub)
-        turretServoPos1 = hwMap.tryGet(AnalogInput.class, "turretServoPos1");
-        turretServoPos2 = hwMap.tryGet(AnalogInput.class, "turretServoPos2");
+        turretPservo = hwMap.servo.get("turretPservo");                    // servo port 0 (Control Hub)
+        turretNservo = hwMap.servo.get("turretNservo");                    // servo port 2 (Control Hub)
+        turretPanalogV = hwMap.tryGet(AnalogInput.class, "turretPanalogV");
+        turretNanalogV = hwMap.tryGet(AnalogInput.class, "turretNanalogV");
 
         //--------------------------------------------------------------------------------------------
         // Initialize the servos that inject the balls
@@ -397,7 +412,8 @@ public class HardwareBuzzBot
         // initialize/calibrate the pinpoint odometry computer
         odom.resetPosAndIMU();
         imu.resetYaw();
-        turretServoSetPosition( TURRET_SERVO_INIT );
+        turretPservoSetPosition( TURRETP_SERVO_INIT );
+//      turretNservoSetPosition( TURRETN_SERVO_INIT );
     } // resetEncoders
 
     /*--------------------------------------------------------------------------------------------*/
@@ -414,7 +430,6 @@ public class HardwareBuzzBot
         if( isAutonomous ) {
             imu.resetYaw();
         }
-
     } // initIMU()
 
     /*--------------------------------------------------------------------------------------------*/
@@ -460,14 +475,18 @@ public class HardwareBuzzBot
 //      shooterMotorPAmps = shooterMotorP.getCurrent(MILLIAMPS);
 //      shooterMotorNAmps = shooterMotorP.getCurrent(MILLIAMPS);
 
-        // Where has the turret been commanded to?
-//        turretServoGet = turretServo.getPosition();
+        // Where have our turrets been commanded to?
+        turretPservoGet = turretPservo.getPosition();
+//      turretNservoGet = turretNservo.getPosition();
         // Where is the turret currently located?  (average the two feedback values)
-        turretServoPos = getTurretPosition();
-//        turretInPos = (Math.abs(turretServoPos - turretServoSet) < 0.011)? true:false;
-//        if(turretServoIsBusy && turretInPos ) {
-//            turretServoIsBusy = false;
-//        }
+        turretPservoCur = computeAxonPos( turretPanalogV.getVoltage() );
+        turretPservoAng = computeAxonAngle( turretPservoCur, TURRETP_SERVO_INIT, TURRET_CTS_PER_DEG );
+        turretNservoCur = computeAxonPos( turretNanalogV.getVoltage() );
+        turretNservoAng = computeAxonAngle( turretNservoCur, TURRETN_SERVO_INIT, TURRET_CTS_PER_DEG );
+        turretPinPos = (Math.abs(turretPservoCur - turretPservoSet) < 0.006);
+        if(turretPservoBusy && turretPinPos ) {
+            turretPservoBusy = false;
+        }
     } // readBulkData
 
     /*--------------------------------------------------------------------------------------------*/
@@ -631,40 +650,28 @@ public class HardwareBuzzBot
     } // setRunToPosition
 
     /*--------------------------------------------------------------------------------------------*/
-    public void turretServoSetPosition( double targetPosition )
+    public void turretPservoSetPosition( double targetPosition )
     {
-        turretP.setPosition(targetPosition);
+        if( targetPosition < 0.000 ) targetPosition = 0.000;
+        if( targetPosition > 1.000 ) targetPosition = 1.000;
+        turretPservo.setPosition(targetPosition);
         // Store this setting so we can track progress of the turret motion
-        turretServoSet    = targetPosition;
-        turretServoIsBusy = true;
-    } // turretServoSetPosition
+        turretPservoSet  = targetPosition;
+        turretPservoBusy = true;
+    } // turretPservoSetPosition
 
     /*--------------------------------------------------------------------------------------------*/
+    public void turretNservoSetPosition( double targetPosition )
+    {
+        if( targetPosition < 0.000 ) targetPosition = 0.000;
+        if( targetPosition > 1.000 ) targetPosition = 1.000;
+        turretNservo.setPosition(targetPosition);
+        // Store this setting so we can track progress of the turret motion
+        turretNservoSet  = targetPosition;
+        turretNservoBusy = true;
+    } // turretNservoSetPosition
 
     /*--------------------------------------------------------------------------------------------*/
-    // Due to the complexity of 5-turn servos and two robots (4 total position sensors) we don't
-    // attempt to convert the servo position from a 0..1 value to an actual 0..360deg value.  All
-    // we need to know is that whatever position commanded (0..1) has been achieved according to
-    // the analog feedback, and we can do that in the 0..1 domain
-    // INPUT:  analog1?  (do we want to know the current feedback based on servo1 or servo2 sensor?
-    public double getTurretPosition()
-    {   // NOTE: the analog position feedback for the 5-turn AndyMark servos differs from Axon 3.3V
-        final double MAX_ANALOG_VOLTAGE   = 2.352; // Volts: maximum analog feedback (for 0.0)
-        final double MIN_ANALOG_VOLTAGE   = 0.251; // Volts: minimum analog feedback (for 0.979) 1.656V = 0.5
-        //.251V=0.979=-180deg
-        //2.352V=0.00=+180deg
-        double measuredVoltage, scaledVoltage, positionFeedback;  // NOTE: 0.267 = -90   0.667 = +90
-        // Which feedback does the user want?
-            measuredVoltage = (turretServoPos2 == null)? 0.0 : turretServoPos2.getVoltage();
-        // Convert min..max voltage into a 0..1 scale
-        scaledVoltage = (measuredVoltage - MIN_ANALOG_VOLTAGE)/(MAX_ANALOG_VOLTAGE - MIN_ANALOG_VOLTAGE);
-        // Ensure we remain within the 0.0 to 1.0 range
-        scaledVoltage = Math.max(0.0, Math.min(1.0, scaledVoltage));
-        // Invert, since voltage goes down as the 0...1 servo position setting goes up
-        positionFeedback = 1.0 - scaledVoltage;
-        //return positionFeedback;
-        return measuredVoltage;
-    } // getTurretPosition
 
     /**
      * @return true if the position was set successfully, false if range limited.
@@ -672,21 +679,23 @@ public class HardwareBuzzBot
     public boolean setTurretAngleP(double targetAngleDegrees )
     {
         // do we need to apply a manual offset to the auto-aim angle?
-        targetAngleDegrees += turretManualOffsetP;
+        targetAngleDegrees += turretPanglelOffset;
 
         // convert degrees into servo position setting centered around the init position.
-        final double targetAngleCounts = -(targetAngleDegrees * TURRET_CTS_PER_DEG) + TURRET_SERVO_INIT;
+        final double targetAngleCounts = (targetAngleDegrees * TURRET_CTS_PER_DEG) + TURRETP_SERVO_INIT;
         double setAngleCounts = targetAngleCounts;
         // make sure it's within our safe range
-        setAngleCounts = Math.min(setAngleCounts, TURRET_SERVO_N90); // We should never be below TURRET_SERVO_N90
-        setAngleCounts = Math.max(setAngleCounts, TURRET_SERVO_P90); // We should never exceed TURRET_SERVO_P90
+//      setAngleCounts = Math.max(setAngleCounts, TURRETP_SERVO_MINU); // We should never be below TURRETP_SERVO_MINU
+//      setAngleCounts = Math.min(setAngleCounts, TURRETP_SERVO_MAXU); // We should never exceed TURRETP_SERVO_MAXU
+        setAngleCounts = Math.max(setAngleCounts, TURRETP_SERVO_MINH);
+        setAngleCounts = Math.min(setAngleCounts, TURRETP_SERVO_MAXH);
 
-        // set both turret servos
-        turretServoSetPosition( setAngleCounts );
+        // set pollen turret servo
+        turretPservoSetPosition( setAngleCounts );
 
         // Are we limited from achieving the desired turret angle?
-        turretRangeLimited = (Math.abs(targetAngleCounts - setAngleCounts) > 0.0001d);
-        return turretRangeLimited;
+        turretPrangeLimited = (Math.abs(targetAngleCounts - setAngleCounts) > 0.0001d);
+        return turretPrangeLimited;
     } // setTurretAngleP
 
     /*--------------------------------------------------------------------------------------------*/
@@ -715,7 +724,7 @@ public class HardwareBuzzBot
         robotGlobalXCoordinatePosition = X;
         robotGlobalYCoordinatePosition = Y;
 
-        turretManualOffsetP = 0.0; // we've updated; reset manual offset to zero
+        turretPanglelOffset = 0.0; // we've updated; reset manual offset to zero
     } // setPinpointFieldPosition
 
     /*--------------------------------------------------------------------------------------------*/
@@ -919,57 +928,24 @@ public class HardwareBuzzBot
 */
 
     /*--------------------------------------------------------------------------------------------*/
+    // 0.0 = 3.141V,   0.5 = 1.655V,   1.0 = 0.167V
     public double computeAxonPos( double measuredVoltage )
     {
-        final double MAX_ANALOG_VOLTAGE = 3.3;    // 3.3V maximum analog feedback output
-        double Vscale  = 1.18;
-        double Poffset = -0.077;
-        double measuredPos = ((measuredVoltage * Vscale) / MAX_ANALOG_VOLTAGE) + Poffset;
-        return measuredPos;
+        double Vscale  = -0.336247;
+        double Poffset = 1.05626;
+        return ((measuredVoltage * Vscale) + Poffset);
     } // computeAxonPos
 
-    /* ========== ONLY USED FOR CONTINUOUS ROTATION MODE SPINDEXING! ==========
-
-    public double computeSpindexerError(double targetDeg, double actualDeg) {
-        // Shortest angular error considering wrap-around at 360°
-        double diff = targetDeg - actualDeg;
-        // Normalize to -180..+180
-        while (diff > 180) diff -= 360;
-        while (diff <= -180) diff += 360;
-        return diff;
-    } // getSpindexerError
-
-    double spindexerProportionalControl(double errorDeg) {
-        final double MIN_POWER_TO_ROTATE = 0.08; // 8% servo power
-        double rawPower;
-        if (Math.abs(errorDeg) <= 1.5 )  {
-            return 0.0;  // we're within our 3deg tolerance; stop
-        }
-        // If we're far away, scale with a higher proportional control
-        if( Math.abs(errorDeg) >= 60.0 )
-            rawPower = errorDeg * 0.008;   // 120deg error = 0.97 power
-        else
-            rawPower = errorDeg * 0.004;   // 60deg error = 0.24 power
-        // Ensure minimum power to overcome stiction
-        if( Math.abs(rawPower) < MIN_POWER_TO_ROTATE ) {
-            rawPower = Math.signum(rawPower) * MIN_POWER_TO_ROTATE;
-        }
-        return Range.clip(rawPower, -0.97, 0.97 );
-    } // spindexerProportionalControl
-
-    public void processSpindexerControl() {
-        // read current angle (0 to 360)
-        double currentDegrees = getSpindexerAngle();
-        // compute angular error from our target
-        double error = computeSpindexerError(currentSpindexerTarget.degrees, currentDegrees);
-        // convert the angular error to a proportional servo power
-        spindexerPowerSetting = spindexerProportionalControl(error);
-        spinServoCR.setPower( spindexerPowerSetting );
-    } // processSpindexerControl
-
+    /*--------------------------------------------------------------------------------------------*/
+    public double computeAxonAngle( double currentPos, double centerPos, double countsPerDeg )
+    {
+        // Convert servo feedback COUNTS (0..1) into DEGREES (-180 to +180)
+        double curAngle = ((currentPos - centerPos) / countsPerDeg);
+        // Handle any angle wraparound 
+        return ((curAngle + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
+    } // computeAxonAngle
 
     /*--------------------------------------------------------------------------------------------*/
-
     /***
      *
      * waitForTick implements a periodic delay. However, this acts like a metronome with a regular

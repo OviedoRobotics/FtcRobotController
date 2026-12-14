@@ -23,7 +23,7 @@ public class AutonomousBlue2nd extends AutonomousBase {
         telemetry.addData("State", "Initializing (please wait)");
         telemetry.update();
         robot.init(hardwareMap,true);
-        redAlliance  = false;
+        redAlliance = false;
         runningAutonomous1 = false;
         blackboard.put("AUTO_WAS_1",false);
 
@@ -38,7 +38,9 @@ public class AutonomousBlue2nd extends AutonomousBase {
             idle();
         } // !isStarted
 
-        //---------------------------------------------------------------------------------
+        // set starting position
+        robot.resetGlobalCoordinatePosition(-62.2, -6.2, 0.00);
+                //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
             // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
             mainAutonomous();
@@ -59,6 +61,19 @@ public class AutonomousBlue2nd extends AutonomousBase {
     /*   4 Score collected balls                                                                  */
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
+        driveToPosition(0.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(0.0, 0.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
+        driveToPosition(50.0, 2.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
+        driveToPosition(62.0, 6.2, 180.0, DRIVE_SPEED_10, TURN_SPEED_15, DRIVE_TO);
+        for(int i=0;i<40;i++){
+            performEveryLoopAuto();  // ensure our odometry is updated
+            telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
+            telemetry.update();
+            sleep(500);
+        }
+    }
+
+    private void mainAutonomous2() {
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
         double shooterVelocity = 1610.0;     // shoot 2nd hive pollen preload angle
 
@@ -91,7 +106,7 @@ public class AutonomousBlue2nd extends AutonomousBase {
         robot.shooterMotorsSetVelocity( 0.0 );
         robot.setTurretAngleP(0.0);
 
-        // Drive to parking area; strafe into position safely
+        // Drive to parking area via waypoint so we can strafe into position safely
         driveToPosition(10.0, 0.0, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
         driveToPosition(15.5, -25.0, +90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
         driveToPosition(10.6, -50.0, +90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);

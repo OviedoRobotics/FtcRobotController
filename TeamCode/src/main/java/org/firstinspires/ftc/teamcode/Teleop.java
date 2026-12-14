@@ -21,7 +21,7 @@ public abstract class Teleop extends LinearOpMode {
     double  odoShootAngleDeg = 0.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
-    boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
+    boolean autoAimEnabled         = false;  // wait until we move to avoid early PLAY button movement penalty
     double MIN_SHOOT_DISTANCE_INCHES = 40; // minimum distance [inches]required to shoot
 
     boolean leftTriggerPressNow   = false;
@@ -59,7 +59,7 @@ public abstract class Teleop extends LinearOpMode {
     double    limelightTimestampCurr=0, limelightTimestampPrev=0;
     double    limelightUpdateElapsed=0, limelightUpdateHz=0;
 
-    double    targetAngleDegrees = 0.0; // should equate tp the TURRET_SERVO_INIT in degrees!
+    double    targetAngleDegrees = 0.0; // should equate tp the TURRETP_SERVO_INIT in degrees!
 
     /* Declare OpMode members. */
     HardwareBuzzBot robot = new HardwareBuzzBot();
@@ -212,11 +212,16 @@ public abstract class Teleop extends LinearOpMode {
             telemetry.addData(" "," %.2f in/sec %.2f in/sec %.2f deg/sec",
                     robot.robotGlobalXvelocity, robot.robotGlobalYvelocity, robot.robotAngleVelocity );
 
-            telemetry.addData("Pollen Turret Angle", "%.3f deg (set)", targetAngleDegrees );
-            telemetry.addData("Pollen Turret Angle", "%.3f (set)", robot.turretP.getPosition() );
-            telemetry.addData("Pollen Turret Angle", "%.3f (ana)", robot.turretServoPos );
-            telemetry.addData("Pollen Flywheel Speed", "%.1f deg", shooterVelocity );
-           
+            telemetry.addLine("POLLEN TURRET");
+            telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",
+                                robot.turretPservoSet, robot.turretPservoCur, robot.turretPservoAng );
+            telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
+
+            telemetry.addLine("NECTAR TURRET");
+            telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",
+                                robot.turretNservoSet, robot.turretNservoCur, robot.turretNservoAng );
+ //          telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
+
             telemetry.addData("CycleTime", "%.1f msec (%.1f Hz)", cycleTimeElapsed, cycleTimeHz);
             telemetry.update();
 
@@ -578,16 +583,20 @@ public abstract class Teleop extends LinearOpMode {
 
         if( leftTriggerPressNow && !leftTriggerPressLast  ) {
             targetAngleDegrees -= 5.0; // degrees
-            if( targetAngleDegrees < robot.TURRET_SERVO_P90_DEG ) targetAngleDegrees = robot.TURRET_SERVO_P90_DEG;
         } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
             targetAngleDegrees += 5.0; // degrees
-            if( targetAngleDegrees > robot.TURRET_SERVO_N90_DEG ) targetAngleDegrees = robot.TURRET_SERVO_N90_DEG;
         }
         // give driver a way to reset turret to 0deg
         if( gamepad1.triangleWasPressed() || gamepad1.crossWasPressed() ) {
             targetAngleDegrees = 0.0;
         }
-        robot.setTurretAngleP(targetAngleDegrees);
+
+         if (autoAimEnabled) {
+             targetAngleDegrees = -robot.robotOrientationDegrees; // robot.turretPanglelOffset
+         }
+
+         robot.setTurretAngleP(targetAngleDegrees);
+
     } // processTurretP
 
     /*---------------------------------------------------------------------------------*/

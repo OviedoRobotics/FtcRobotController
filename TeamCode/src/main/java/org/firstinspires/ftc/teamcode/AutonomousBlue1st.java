@@ -38,11 +38,14 @@ public class AutonomousBlue1st extends AutonomousBase {
             idle();
         } // !isStarted
 
+        // set starting position
+        robot.resetGlobalCoordinatePosition(-62.2, 17.1, 0.00);
+
         //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
-//          unitTestOdometryDrive();
-            // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
-            mainAutonomous();
+//         unitTestOdometryDrive();
+           // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
+           mainAutonomous();
         }
 
         robot.limelightStop();
@@ -115,7 +118,7 @@ public class AutonomousBlue1st extends AutonomousBase {
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();
 
-        //===== Score Preload Balls (from the FAR zone) ==========
+        // Turn on shooter to ramp up to speed
         robot.shooterMotorsSetVelocity( shooterVelocity );
         robot.setTurretAngleP(targetAngleDegrees);
 
