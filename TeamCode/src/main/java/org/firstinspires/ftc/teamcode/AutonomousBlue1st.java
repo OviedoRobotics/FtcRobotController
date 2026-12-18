@@ -70,10 +70,10 @@ public class AutonomousBlue1st extends AutonomousBase {
     // TEST CODE: Verify odometry-based motion functions against a tape measure
     private void unitTestOdometryDrive() {
         double driveTime;
-        telemetry.addData("Target", "x=24.0, y=0.0f, 0.00 deg (50%)");
+        telemetry.addData("Target", "x=-38.2, y=17.1, 0.00 deg (50%)");
         // reset our timer and drive forward 24"
         autonomousTimer.reset();
-        driveToPosition(24.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
+        driveToPosition(-38.2, 17.1, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
         driveTime = autonomousTimer.milliseconds() / 1000.0;
         performEveryLoopAuto();  // ensure our odometry is updated
         telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
@@ -81,10 +81,10 @@ public class AutonomousBlue1st extends AutonomousBase {
         telemetry.update();
         sleep(3000);
 
-        telemetry.addData("Target", "x=24.0, y=24.0f, 0.00 deg (50%)");
+        telemetry.addData("Target", "x=-38.2, y=41.1, 0.00 deg (50%)");
         // reset our timer and drive left 24"
         autonomousTimer.reset();
-        driveToPosition(24.0, 24.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
+        driveToPosition(-38.2, 41.1, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
         driveTime = autonomousTimer.milliseconds() / 1000.0;
         performEveryLoopAuto();  // ensure our odometry is updated
         telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
@@ -92,10 +92,10 @@ public class AutonomousBlue1st extends AutonomousBase {
         telemetry.update();
         sleep(3000);
 
-        telemetry.addData("Target", "x=24.0, y=24.0f, 90 deg (50%)");
+        telemetry.addData("Target", "x=-38.2, y=41.1, 90 deg (50%)");
         // reset our timer and rotate 90deg
         autonomousTimer.reset();
-        driveToPosition(24.0, 24.0, 90.0, DRIVE_SPEED_50, TURN_SPEED_50, DRIVE_TO);
+        driveToPosition(-38.2, 41.1, 90.0, DRIVE_SPEED_50, TURN_SPEED_50, DRIVE_TO);
         driveTime = autonomousTimer.milliseconds() / 1000.0;
         performEveryLoopAuto();  // ensure our odometry is updated
         telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
@@ -139,10 +139,10 @@ public class AutonomousBlue1st extends AutonomousBase {
         robot.setTurretAngleP(0.0);
 
         // Drive to parking area via waypoint so we can strafe into position safely
-        driveToPosition(10.0, 0.0, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
-        driveToPosition(22.8, 19.0, -90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
-        driveToPosition(70.0, 40.0, -90.0, DRIVE_SPEED_70, TURN_SPEED_20, DRIVE_THRU);
-        driveToPosition(82.0, 41.0, -90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+        driveToPosition(-52.2, 17.1, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(-39.4, 36.1, -90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(7.8, 57.1, -90.0, DRIVE_SPEED_70, TURN_SPEED_20, DRIVE_THRU);
+        driveToPosition(19.8, 58.1, -90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
 
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();

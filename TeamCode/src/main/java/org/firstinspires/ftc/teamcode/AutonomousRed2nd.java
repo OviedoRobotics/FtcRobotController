@@ -89,9 +89,9 @@ public class AutonomousRed2nd extends AutonomousBase {
         robot.setTurretAngleP(0.0);
 
         // Drive to parking area via waypoint so we can strafe into position safely
-        driveToPosition(10.0, 0.0, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
-        driveToPosition(15.5, -25.0, +90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
-        driveToPosition(10.6, -50.0, +90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+        driveToPosition(52.2, 6.2, 180.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(46.7, 31.2, 270.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(51.6, 56.2, 270.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
 
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();
