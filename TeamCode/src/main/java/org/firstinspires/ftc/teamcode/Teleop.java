@@ -11,14 +11,22 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 //@Disabled
 public abstract class Teleop extends LinearOpMode {
     double  yTranslation, xTranslation, rotation;                  /* Driver control inputs */
-    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* M4otor power levels */
+    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* Motor power levels */
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
-    double  shooterPower = 0.71;       // shooting default. scale for location.
-    double  shooterVelocity = 1440.0;  // shooting default. scale for location.
+    public static final double DEFAULT_SHOOTER_POWER    = 0.71;
+    public static final double DEFAULT_SHOOTER_VELOCITY = 1440.0;
+    double  shooterPower    = DEFAULT_SHOOTER_POWER;   // shooting default. scale for location.
+    double  shooterVelocity = DEFAULT_SHOOTER_VELOCITY; // shooting default. scale for location.
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
+
+    // Shooting target coordinates [inches] (easily configurable here)
+    public static final double TARGET_X_AUDIENCE      =  18.0;
+    public static final double TARGET_X_SCORING_TABLE = -18.0;
+    public static final double TARGET_Y_BLUE          =  12.0;
+    public static final double TARGET_Y_RED           = -12.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
     boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
@@ -197,9 +205,8 @@ public abstract class Teleop extends LinearOpMode {
 
             processCollector();
             processFlowerBar();
-            processShooter();
-            processInjector();
-            processTurretP();
+            processShooter();            processInjector();
+            processTurretAutoAim();
 
             // Compute current cycle time
             nanoTimePrev = nanoTimeCurr;
@@ -560,6 +567,58 @@ public abstract class Teleop extends LinearOpMode {
     } // processShooter
 
     /*---------------------------------------------------------------------------------*/
+    void processTurretAutoAim() {
+        double targetX = (robot.robotGlobalXCoordinatePosition > 0) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
+        double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
+
+        // Do we want to use auto-aim? (so long as the button is held...)
+        if( autoAimEnabled ) {
+            // now that we have the latest coordinate update, compute the auto-aim parameters
+            odoShootDistance = robot.getShootDistance(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+            // set the turret angle and shooter power
+            isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
+            shooterPower = robot.computeShooterPower(odoShootDistance);
+            if(shooterMotorsOn) {
+                robot.shooterMotorsSetPower(shooterPower);
+            }
+        } // autoAimEnabled
+        else {
+            // We're not going to use it to auto-aim, but still compute it for telemetry
+            odoShootDistance = robot.getShootDistance(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+        }
+        // Has something gone wrong and we want to reset to manual straight-on mode?
+        if (gamepad1.leftBumperWasPressed()) {
+            autoAimEnabled = true;
+        }
+        else if (gamepad1.rightBumperWasPressed()) {
+            // reset turret to the center (0 deg) and reset shooter power/velocity to this year's defaults
+            autoAimEnabled = false;
+            robot.turretPanglelOffset = 0.0;
+            robot.setTurretAngleP(0.0);
+            shooterPower = DEFAULT_SHOOTER_POWER;
+            shooterVelocity = DEFAULT_SHOOTER_VELOCITY;
+            if(shooterMotorsOn) {
+                robot.shooterMotorsSetVelocity(shooterVelocity);
+            }
+        }
+        // Does the driver want a manual adjustment of the auto-aim angle?
+        leftTriggerPressLast  = leftTriggerPressNow;
+        leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
+        rightTriggerPressLast = rightTriggerPressNow;
+        rightTriggerPressNow  = (gamepad1.right_trigger > 0.25);
+
+        if( leftTriggerPressNow && !leftTriggerPressLast  ) {
+            robot.turretPanglelOffset += 3.0; // degrees
+            if( robot.turretPanglelOffset > 15.0 ) robot.turretPanglelOffset = 15.0;
+        } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
+            robot.turretPanglelOffset -= 3.0; // degrees
+            if( robot.turretPanglelOffset < -15.0 ) robot.turretPanglelOffset = -15.0;
+        }
+    } // processTurretAutoAim
+
+    /*---------------------------------------------------------------------------------*/
     void processInjector() {
         // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
         if( gamepad2.triangle )  {
@@ -574,14 +633,20 @@ public abstract class Teleop extends LinearOpMode {
         // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
         if( gamepad1.triangleWasPressed() )
         {
+            if( robot.injectorServoPon ) {
+                robot.injectorServoP.setPower(0.0);
+                robot.injectorServoPon = false;
             if( robot.flowerServoUp) {
                 robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
                 robot.flowerServoUp = false;
             } else {
+                robot.injectorServoP.setPower(1.0);
+                robot.injectorServoPon = true;
                 robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
                 robot.flowerServoUp = true;
             }
         } // triangle
+    } // processInjector
     } // processFlowerBar
 
     /*---------------------------------------------------------------------------------*/

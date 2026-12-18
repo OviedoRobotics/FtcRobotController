@@ -672,6 +672,8 @@ public class HardwareBuzzBot
     /*--------------------------------------------------------------------------------------------*/
     public void turretPservoSetPosition( double targetPosition )
     {
+        //TODO: Update fencing to prevent shooting into cabling (proposed range 0-0.8)
+        //      OR allow turret to aim there but prevent shooting at that angle
         if( targetPosition < 0.000 ) targetPosition = 0.000;
         if( targetPosition > 1.000 ) targetPosition = 1.000;
         turretPservo.setPosition(targetPosition);
@@ -768,14 +770,22 @@ public class HardwareBuzzBot
     public double getShootDistance(Alliance alliance) {
         double currentX = robotGlobalXCoordinatePosition;
         double currentY = robotGlobalYCoordinatePosition;
-        // Positions for targets based on values from ftc2025DECODE.fmap
-        double targetX = (alliance == Alliance.BLUE)? +60.0 : +60.0;  // 6ft = 72"
-        double targetY = (alliance == Alliance.BLUE)? +60.0 : -60.0;  // 6ft = 72"
+        double targetX = calculateShootTargetX(alliance);
+        double targetY = calculateShootTargetY(alliance);
         // Compute distance to target point inside the goal
         double deltaX = targetX - currentX;
         double deltaY = targetY - currentY;
         double distance = Math.sqrt( Math.pow(deltaX,2) + Math.pow(deltaY,2) );
         return distance;
+    } // getShootDistance
+
+    /*--------------------------------------------------------------------------------------------*/
+    public double getShootDistance(double targetX, double targetY) {
+        double currentX = robotGlobalXCoordinatePosition;
+        double currentY = robotGlobalYCoordinatePosition;
+        double deltaX = targetX - currentX;
+        double deltaY = targetY - currentY;
+        return Math.sqrt( Math.pow(deltaX,2) + Math.pow(deltaY,2) );
     } // getShootDistance
 
     /*--------------------------------------------------------------------------------------------*/
@@ -814,61 +824,23 @@ public class HardwareBuzzBot
     } // getShootAngleDeg
 
     /*--------------------------------------------------------------------------------------------*/
-    private double calculateShootTargetX(Alliance alliance) {
-        boolean nearSide = (alliance == Alliance.BLUE) ?
-                robotGlobalYCoordinatePosition >= 0 : robotGlobalYCoordinatePosition <= 0;
+    public double getShootAngleDeg(double targetX, double targetY) {
+        double deltaX = targetX - robotGlobalXCoordinatePosition;
+        double deltaY = targetY - robotGlobalYCoordinatePosition;
+        double targetFromStraight = Math.toDegrees( Math.atan2(deltaY,deltaX) );
+        return targetFromStraight - robotOrientationDegrees;
+    } // getShootAngleDeg
 
-        // Near Shooting Zone
-        if(robotGlobalXCoordinatePosition > 42) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : +60.0;
-            } else {
-                return (alliance == Alliance.BLUE) ? +60.0 : +60.0;
-            }
-        }
-        // Mid Shooting Zone
-        if(robotGlobalXCoordinatePosition > -10) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : +60.0;
-            } else {
-                return (alliance == Alliance.BLUE) ? +60.0 : +60.0;
-            }
-        }
-        // Far Shooting Zone
-        if(nearSide) {
-            return (alliance == Alliance.BLUE)? +60.0 : +60.0;
-        } else {
-            return (alliance == Alliance.BLUE) ? +60.0 : +60.0;
-        }
+    /*--------------------------------------------------------------------------------------------*/
+    private double calculateShootTargetX(Alliance alliance) {
+        // Audience scoring zone (+X side, x > 0) vs Scoring Table scoring zone (-X side, x <= 0)
+        return (robotGlobalXCoordinatePosition > 0) ? +18.0 : -18.0;
     }// calculateShootTargetX
 
     /*--------------------------------------------------------------------------------------------*/
     private double calculateShootTargetY(Alliance alliance) {
-        boolean nearSide = (alliance == Alliance.BLUE) ?
-                robotGlobalYCoordinatePosition >= 0 : robotGlobalYCoordinatePosition <= 0;
-
-        // Near Shooting Zone
-        if(robotGlobalXCoordinatePosition > 42) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            } else {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            }
-        }
-        // Mid Shooting Zone
-        if(robotGlobalXCoordinatePosition > -10) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            } else {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            }
-        }
-        // Far Shooting Zone
-        if(nearSide) {
-            return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-        } else {
-            return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-        }
+        // Blue alliance (+Y side) vs Red alliance (-Y side)
+        return (alliance == Alliance.BLUE) ? +12.0 : -12.0;
     } // calculateShootTargetY
 
     /*--------------------------------------------------------------------------------------------*/
