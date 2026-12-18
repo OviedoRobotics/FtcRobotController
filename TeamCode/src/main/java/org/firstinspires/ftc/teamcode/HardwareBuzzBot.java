@@ -147,10 +147,14 @@ public class HardwareBuzzBot
     public    double    shooterMotorPAmps= 0.0;  // mA
     public    double    shooterMotorNAmps= 0.0;  // mA
 
-    public    CRServo   injectorServoP = null;
-    public    CRServo   injectorServoN = null;
-    public    Boolean   injectorServoPon = false;
-    public    Boolean   injectorServoNon = false;
+    protected DcMotorEx injectorMotorP  = null;
+
+    public    Servo     flowerServo = null;
+    public    Boolean   flowerServoUp = false;
+
+    public final static double FLOWER_SERVO_BAR_INIT = 0.54;
+    public final static double FLOWER_SERVO_BAR_UP = 0.97;
+    public final static double FLOWER_SERVO_BAR_DOWN = 0.54;
 
     public    double      shooterMotorsSet   = 0.0;
     public    boolean     shooterMotorsReady = false; // Have we reached the target velocity?
@@ -323,12 +327,20 @@ public class HardwareBuzzBot
         intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // Define and Initialize transporter motor
-        transportMotor = hwMap.get(DcMotorEx.class,"Transport"); // ControlHub port 2 (reverse)
+        transportMotor = hwMap.get(DcMotorEx.class,"Transport"); // ControlHub port 3 (reverse)
         transportMotor.setDirection( DcMotor.Direction.REVERSE );
         transportMotor.setPower( 0.0 );
         transportMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         transportMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         transportMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        // Define and Initialize transporter motor
+        injectorMotorP = hwMap.get(DcMotorEx.class,"injectorMotorP"); // ControlHub port 2 (reverse)
+        injectorMotorP.setDirection( DcMotor.Direction.FORWARD );
+        injectorMotorP.setPower( 0.0 );
+        injectorMotorP.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        injectorMotorP.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        injectorMotorP.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         //--------------------------------------------------------------------------------------------
         // Define and Initialize the two 6000rpm shooter motors
@@ -354,7 +366,7 @@ public class HardwareBuzzBot
         shooterMotorP.setZeroPowerBehavior( DcMotor.ZeroPowerBehavior.FLOAT);
         PIDFCoefficients pollenPIDF = new PIDFCoefficients( 220, 0, 0, 12.8 );
         shooterMotorP.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pollenPIDF);
-
+/*
         shooterMotorN = hwMap.get(DcMotorEx.class,"nectarMotor"); // Control Hub port 3
         shooterMotorN.setDirection(DcMotor.Direction.FORWARD);
         shooterMotorN.setPower( 0.0 );
@@ -363,7 +375,7 @@ public class HardwareBuzzBot
         shooterMotorN.setZeroPowerBehavior( DcMotor.ZeroPowerBehavior.FLOAT);
         PIDFCoefficients nectarPIDF = new PIDFCoefficients( 220, 0, 0, 12.8 );
         shooterMotorN.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, nectarPIDF);
-
+*/
         //--------------------------------------------------------------------------------------------
         // Initialize the servos that rotate the turrets
         // 0 = turretPservo
@@ -377,15 +389,9 @@ public class HardwareBuzzBot
 
         //--------------------------------------------------------------------------------------------
         // Initialize the servos that inject the balls
-        injectorServoP = hwMap.crservo.get("injectorP");         // servo port 4 Control Hub
-        injectorServoP.setDirection(DcMotorSimple.Direction.REVERSE);
-        injectorServoP.setPower(0.0);
-        injectorServoPon = false;
-
-        injectorServoN = hwMap.crservo.get("injectorN");         // servo port 5 Control Hub
-        injectorServoN.setDirection(DcMotorSimple.Direction.FORWARD);
-        injectorServoN.setPower(0.0);
-        injectorServoNon = false;
+        flowerServo = hwMap.servo.get("flowerServo");         // servo port 5 Control Hub
+        flowerServo.setPosition(FLOWER_SERVO_BAR_INIT);
+        flowerServoUp = false;
 
         // Ensure all servos are in the initialize position (YES for auto; NO for teleop)
         if( isAutonomous ) {
@@ -413,7 +419,7 @@ public class HardwareBuzzBot
         odom.resetPosAndIMU();
         imu.resetYaw();
         turretPservoSetPosition( TURRETP_SERVO_INIT );
-//      turretNservoSetPosition( TURRETN_SERVO_INIT );
+        turretNservoSetPosition( TURRETN_SERVO_INIT );
     } // resetEncoders
 
     /*--------------------------------------------------------------------------------------------*/
@@ -477,15 +483,23 @@ public class HardwareBuzzBot
 
         // Where have our turrets been commanded to?
         turretPservoGet = turretPservo.getPosition();
-//      turretNservoGet = turretNservo.getPosition();
-        // Where is the turret currently located?  (average the two feedback values)
+        turretNservoGet = turretNservo.getPosition();
+
+        // Where is the turret currently located?
         turretPservoCur = computeAxonPos( turretPanalogV.getVoltage() );
         turretPservoAng = computeAxonAngle( turretPservoCur, TURRETP_SERVO_INIT, TURRET_CTS_PER_DEG );
+
         turretNservoCur = computeAxonPos( turretNanalogV.getVoltage() );
         turretNservoAng = computeAxonAngle( turretNservoCur, TURRETN_SERVO_INIT, TURRET_CTS_PER_DEG );
+
+        // Are we winthing tolerance of the desired position?
         turretPinPos = (Math.abs(turretPservoCur - turretPservoSet) < 0.006);
         if(turretPservoBusy && turretPinPos ) {
             turretPservoBusy = false;
+        }
+        turretNinPos = (Math.abs(turretNservoCur - turretNservoSet) < 0.006);
+        if(turretNservoBusy && turretNinPos ) {
+            turretNservoBusy = false;
         }
     } // readBulkData
 
@@ -507,6 +521,12 @@ public class HardwareBuzzBot
     public void shooterMotorsSetVelocity( double shooterVelocity )
     {
         shooterMotorP.setVelocity( shooterVelocity );
+    } // shooterMotorsSetVelocity
+
+    /*--------------------------------------------------------------------------------------------*/
+    public void injectorMotorP( double injectorPower )
+    {
+        injectorMotorP.setPower( injectorPower );
     } // shooterMotorsSetVelocity
 
     /*--------------------------------------------------------------------------------------------*/

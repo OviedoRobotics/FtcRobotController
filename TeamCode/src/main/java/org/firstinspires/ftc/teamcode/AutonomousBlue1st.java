@@ -113,7 +113,7 @@ public class AutonomousBlue1st extends AutonomousBase {
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
         double targetAngleDegrees = -12.0;   // shoot 1st hive pollen preload angle
-        double shooterVelocity = 1620.0;     // shoot 1st hive pollen preload angle
+        double shooterVelocity = 1440.0;     // shoot 1st hive pollen preload angle
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();
@@ -131,18 +131,18 @@ public class AutonomousBlue1st extends AutonomousBase {
         }
 
         // Shoot the 4 preload balls (10sec)
-        robot.injectorServoP.setPower(1.0);
-        sleep( 10000 );
+        //robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
+        //sleep( 10000 );
 
         // shut off shooter/injector
         robot.shooterMotorsSetVelocity( 0.0 );
         robot.setTurretAngleP(0.0);
 
         // Drive to parking area via waypoint so we can strafe into position safely
-        driveToPosition(10.0, 0.0, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
-        driveToPosition(22.8, 19.0, -90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
-        driveToPosition(70.0, 40.0, -90.0, DRIVE_SPEED_70, TURN_SPEED_20, DRIVE_THRU);
-        driveToPosition(82.0, 41.0, -90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+        driveToPosition(-52.2, 17.1, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(-39.4, 36.1, -90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(7.8, 57.1, -90.0, DRIVE_SPEED_70, TURN_SPEED_20, DRIVE_THRU);
+        driveToPosition(19.8, 58.1, -90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
 
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();

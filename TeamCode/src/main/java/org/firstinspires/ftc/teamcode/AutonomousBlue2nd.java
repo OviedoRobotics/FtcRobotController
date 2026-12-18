@@ -61,7 +61,7 @@ public class AutonomousBlue2nd extends AutonomousBase {
     /*   3 Drive back to launch zone                                                              */
     /*   4 Score collected balls                                                                  */
     /*--------------------------------------------------------------------------------------------*/
-    private void mainAutonomous() {
+    private void mainAutonomousOdomCheck() {
         driveToPosition(0.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_15, DRIVE_THRU);
         driveToPosition(0.0, 0.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
         driveToPosition(50.0, 2.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
@@ -74,33 +74,41 @@ public class AutonomousBlue2nd extends AutonomousBase {
         }
     }
 
-    private void mainAutonomous2() {
+    private void mainAutonomous() {
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
-        double shooterVelocity = 1610.0;     // shoot 2nd hive pollen preload angle
+        double shooterVelocity = 1440.0;     // shoot 2nd hive pollen preload angle
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();
+
+        // drive forward 3" so not touching the wall when we fire up the shooter (vibration!)
+        driveToPosition(-59.0, -6.2, 0.0, DRIVE_SPEED_40, TURN_SPEED_15, DRIVE_TO);
 
         // Turn on shooter to ramp up to speed
         robot.shooterMotorsSetVelocity( shooterVelocity );
         robot.setTurretAngleP(targetAngleDegrees);
 
+        // lower collector (it blocks the limelight view)
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
+
         // give the flywheel 3sec to spin up
         sleep( 3000 );
 
-        // Wait for hive to tip and then score
-        while( robot.blueAudienceUp ==false ){
-            sleep(100);
+        // Wait up to 10 sec for hive to tip, and then score
+        for( int i=0; i<100; i++) {
             performEveryLoopAuto();
+            updateAprilTagTelemetry(true );
+            if( robot.blueAudienceUp ) break;
+            sleep(100);
         }
 
-        // Do we pause before shooting?
+        // Do we have an additional pause before shooting?
         if( waitBeforePL > 0 ) {
             sleep( waitBeforePL * 500 );
         }
 
         // Shoot the 4 preload balls (10sec)
-        robot.injectorServoP.setPower(1.0);
+        robot.injectorMotorP(0.4 );
         sleep( 10000 );
 
         // shut off shooter/injector
@@ -108,9 +116,9 @@ public class AutonomousBlue2nd extends AutonomousBase {
         robot.setTurretAngleP(0.0);
 
         // Drive to parking area via waypoint so we can strafe into position safely
-        driveToPosition(10.0, 0.0, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
-        driveToPosition(15.5, -25.0, +90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
-        driveToPosition(10.6, -50.0, +90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+        driveToPosition(-52.2, -6.2, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(-46.7, -31.2, +90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(-51.6, -56.2, +90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
 
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();

@@ -11,12 +11,12 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 //@Disabled
 public abstract class Teleop extends LinearOpMode {
     double  yTranslation, xTranslation, rotation;                  /* Driver control inputs */
-    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* Motor power levels */
+    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* M4otor power levels */
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
     double  shooterPower = 0.71;       // shooting default. scale for location.
-    double  shooterVelocity = 1550.0;  // shooting default. scale for location.
+    double  shooterVelocity = 1440.0;  // shooting default. scale for location.
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
@@ -196,8 +196,9 @@ public abstract class Teleop extends LinearOpMode {
             } // processDpadDriveMode
 
             processCollector();
-            processInjector();
+            processFlowerBar();
             processShooter();
+            processInjector();
             processTurretP();
 
             // Compute current cycle time
@@ -561,17 +562,27 @@ public abstract class Teleop extends LinearOpMode {
     /*---------------------------------------------------------------------------------*/
     void processInjector() {
         // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
-        if( gamepad2.triangleWasPressed() )
-        {
-            if( robot.injectorServoPon ) {
-                robot.injectorServoP.setPower(0.0);
-                robot.injectorServoPon = false;
-            } else {
-                robot.injectorServoP.setPower(1.0);
-                robot.injectorServoPon = true;
-            }
+        if( gamepad2.triangle )  {
+            robot.injectorMotorP(0.4 );
+        } else {
+            robot.injectorMotorP(0.0 );
         } // triangle
     } // processInjector
+
+    /*---------------------------------------------------------------------------------*/
+    void processFlowerBar() {
+        // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
+        if( gamepad1.triangleWasPressed() )
+        {
+            if( robot.flowerServoUp) {
+                robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
+                robot.flowerServoUp = false;
+            } else {
+                robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
+                robot.flowerServoUp = true;
+            }
+        } // triangle
+    } // processFlowerBar
 
     /*---------------------------------------------------------------------------------*/
      void processTurretP() {

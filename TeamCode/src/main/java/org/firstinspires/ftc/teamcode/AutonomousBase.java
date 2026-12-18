@@ -158,20 +158,25 @@ public abstract class AutonomousBase extends LinearOpMode {
                 robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians) );
 
         if( showAprilTagTelemetry ) {
-           telemetry.addLine("APRILTAG CLUSTER DATA");
-           telemetry.addData(" Red Audience ","%d/4 visible, %d upright (%s)", 
-              robot.redAudienceVisible, robot.redAudienceScorable, ((robot.redAudienceUp)? "SCORABLE":"---"));
-           telemetry.addData(" Red Scoring  ","%d/4 visible, %d upright (%s)", 
-              robot.redScoringVisible, robot.redScoringScorable, ((robot.redScoringUp)? "SCORABLE":"---"));
-           telemetry.addData(" Blue Audience","%d/4 visible, %d upright (%s)", 
-              robot.blueAudienceVisible, robot.blueAudienceScorable, ((robot.blueAudienceUp)? "SCORABLE":"---"));
-           telemetry.addData(" Blue Scoring ","%d/4 visible, %d upright (%s)", 
-              robot.blueScoringVisible, robot.blueScoringScorable, ((robot.blueScoringUp)? "SCORABLE":"---"));
+            updateAprilTagTelemetry(false);
         }
-
         telemetry.addData(">","version 100" );
         telemetry.update();
     } // processAutonomousInitMenu
+
+    /*--------------------------------------------------------------------------------------------*/
+    public void updateAprilTagTelemetry( boolean update_telemetry ) {
+        telemetry.addLine("APRILTAG CLUSTER DATA");
+        telemetry.addData(" Red Audience ","%d/4 visible, %d upright (%s)",
+                robot.redAudienceVisible, robot.redAudienceScorable, ((robot.redAudienceUp)? "SCORABLE":"---"));
+        telemetry.addData(" Red Scoring  ","%d/4 visible, %d upright (%s)",
+                robot.redScoringVisible, robot.redScoringScorable, ((robot.redScoringUp)? "SCORABLE":"---"));
+        telemetry.addData(" Blue Audience","%d/4 visible, %d upright (%s)",
+                robot.blueAudienceVisible, robot.blueAudienceScorable, ((robot.blueAudienceUp)? "SCORABLE":"---"));
+        telemetry.addData(" Blue Scoring ","%d/4 visible, %d upright (%s)",
+                robot.blueScoringVisible, robot.blueScoringScorable, ((robot.blueScoringUp)? "SCORABLE":"---"));
+        if( update_telemetry ) telemetry.update();
+    } // updateAprilTagTelemetry
 
     /*--------------------------------------------------------------------------------------------*/
     // Establishes odometry starting position and angle for autonomous
