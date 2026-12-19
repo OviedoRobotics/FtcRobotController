@@ -11,12 +11,15 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 //@Disabled
 public abstract class Teleop extends LinearOpMode {
     double  yTranslation, xTranslation, rotation;                  /* Driver control inputs */
-    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* M4otor power levels */
+    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* Motor power levels */
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
-    double  shooterPower = 0.71;       // shooting default. scale for location.
-    double  shooterVelocity = 1440.0;  // shooting default. scale for location.
+    public static final double DEFAULT_SHOOTER_POWER    = 0.71;
+    public static final double DEFAULT_SHOOTER_VELOCITY = 1440.0;
+
+    double  shooterPower    = DEFAULT_SHOOTER_POWER;   // shooting default. scale for location.
+    double  shooterVelocity = DEFAULT_SHOOTER_VELOCITY; // shooting default. scale for location.
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
@@ -196,10 +199,10 @@ public abstract class Teleop extends LinearOpMode {
             } // processDpadDriveMode
 
             processCollector();
-            processFlowerBar();
+          //  processFlowerBar();
             processShooter();
-            processInjector();
-            processTurretP();
+            //processInjector();
+            processTurretAutoAim();
 
             // Compute current cycle time
             nanoTimePrev = nanoTimeCurr;
@@ -560,29 +563,46 @@ public abstract class Teleop extends LinearOpMode {
     } // processShooter
 
     /*---------------------------------------------------------------------------------*/
-    void processInjector() {
-        // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
-        if( gamepad2.triangle )  {
-            robot.injectorMotorP(0.4 );
-        } else {
-            robot.injectorMotorP(0.0 );
-        } // triangle
-    } // processInjector
+    void processTurretAutoAim() {
+        Alliance alliance = blueAlliance ? Alliance.BLUE : Alliance.RED;
 
-    /*---------------------------------------------------------------------------------*/
-    void processFlowerBar() {
-        // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
-        if( gamepad1.triangleWasPressed() )
-        {
-            if( robot.flowerServoUp) {
-                robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
-                robot.flowerServoUp = false;
-            } else {
-                robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
-                robot.flowerServoUp = true;
-            }
-        } // triangle
-    } // processFlowerBar
+        // Do we want to use auto-aim?
+        if( autoAimEnabled ) {
+            // now that we have the latest coordinate update, compute the auto-aim parameters
+            odoShootDistance = robot.getShootDistance(alliance);
+            odoShootAngleDeg = robot.getShootAngleDeg(alliance);
+            // set the turret angle (leave shooter motor power/velocity untouched)
+            isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
+        } // autoAimEnabled
+        else {
+            // We're not going to use it to auto-aim, but still compute it for telemetry
+            odoShootDistance = robot.getShootDistance(alliance);
+            odoShootAngleDeg = robot.getShootAngleDeg(alliance);
+        }
+        // Has something gone wrong and we want to reset to manual straight-on mode?
+        if (gamepad1.leftBumperWasPressed()) {
+            autoAimEnabled = true;
+        }
+        else if (gamepad1.rightBumperWasPressed()) {
+            // reset turret to the center (0 deg)
+            autoAimEnabled = false;
+            robot.turretPanglelOffset = 0.0;
+            robot.setTurretAngleP(0.0);
+        }
+        // Does the driver want a manual adjustment of the auto-aim angle?
+        leftTriggerPressLast  = leftTriggerPressNow;
+        leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
+        rightTriggerPressLast = rightTriggerPressNow;
+        rightTriggerPressNow  = (gamepad1.right_trigger > 0.25);
+
+        if( leftTriggerPressNow && !leftTriggerPressLast  ) {
+            robot.turretPanglelOffset += 3.0; // degrees
+            if( robot.turretPanglelOffset > 15.0 ) robot.turretPanglelOffset = 15.0;
+        } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
+            robot.turretPanglelOffset -= 3.0; // degrees
+            if( robot.turretPanglelOffset < -15.0 ) robot.turretPanglelOffset = -15.0;
+        }
+    } // processTurretAutoAim
 
     /*---------------------------------------------------------------------------------*/
      void processTurretP() {
