@@ -770,22 +770,13 @@ public class HardwareBuzzBot
     public double getShootDistance(Alliance alliance) {
         double currentX = robotGlobalXCoordinatePosition;
         double currentY = robotGlobalYCoordinatePosition;
-        double targetX = calculateShootTargetX(alliance);
+        double targetX = calculateShootTargetX();
         double targetY = calculateShootTargetY(alliance);
         // Compute distance to target point inside the goal
         double deltaX = targetX - currentX;
         double deltaY = targetY - currentY;
         double distance = Math.sqrt( Math.pow(deltaX,2) + Math.pow(deltaY,2) );
         return distance;
-    } // getShootDistance
-
-    /*--------------------------------------------------------------------------------------------*/
-    public double getShootDistance(double targetX, double targetY) {
-        double currentX = robotGlobalXCoordinatePosition;
-        double currentY = robotGlobalYCoordinatePosition;
-        double deltaX = targetX - currentX;
-        double deltaY = targetY - currentY;
-        return Math.sqrt( Math.pow(deltaX,2) + Math.pow(deltaY,2) );
     } // getShootDistance
 
     /*--------------------------------------------------------------------------------------------*/
@@ -811,37 +802,50 @@ public class HardwareBuzzBot
 
     /*--------------------------------------------------------------------------------------------*/
     public double getShootAngleDeg(Alliance alliance) {
-        double targetX = calculateShootTargetX(alliance);
+        double targetX = calculateShootTargetX();
         double targetY = calculateShootTargetY(alliance);
         // Compute distance to target point inside the goal
         double deltaX = targetX - robotGlobalXCoordinatePosition;
         double deltaY = targetY - robotGlobalYCoordinatePosition;
-        // Compute the angle assuming the robot is facing forward at 0 degrees
         double targetFromStraight = Math.toDegrees( Math.atan2(deltaY,deltaX) );
-        // Adjust for the current robot orientation
-        double shootAngle = targetFromStraight - robotOrientationDegrees;
-        return shootAngle;
+        return AngleWrapDegrees(targetFromStraight - robotOrientationDegrees);
     } // getShootAngleDeg
 
     /*--------------------------------------------------------------------------------------------*/
-    public double getShootAngleDeg(double targetX, double targetY) {
-        double deltaX = targetX - robotGlobalXCoordinatePosition;
-        double deltaY = targetY - robotGlobalYCoordinatePosition;
-        double targetFromStraight = Math.toDegrees( Math.atan2(deltaY,deltaX) );
-        return targetFromStraight - robotOrientationDegrees;
-    } // getShootAngleDeg
+    public double AngleWrapDegrees(double angleDegrees) {
+        while (angleDegrees < -180.0) {
+            angleDegrees += 360.0;
+        }
+        while (angleDegrees > 180.0) {
+            angleDegrees -= 360.0;
+        }
+        return angleDegrees;
+    } // AngleWrapDegrees
 
     /*--------------------------------------------------------------------------------------------*/
-    private double calculateShootTargetX(Alliance alliance) {
+    // Target Coordinates [inches]
+    public static final double TARGET_X_AUDIENCE      =  18.0;
+    public static final double TARGET_X_SCORING_TABLE = -18.0;
+    public static final double TARGET_Y_BLUE          =  12.0;
+    public static final double TARGET_Y_RED           = -12.0;
+
+    public double calculateShootTargetX() {
         // Audience scoring zone (+X side, x > 0) vs Scoring Table scoring zone (-X side, x <= 0)
-        return (robotGlobalXCoordinatePosition > 0) ? +18.0 : -18.0;
-    }// calculateShootTargetX
+        return (robotGlobalXCoordinatePosition > 0) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
+    } // calculateShootTargetX
 
-    /*--------------------------------------------------------------------------------------------*/
-    private double calculateShootTargetY(Alliance alliance) {
+    public double calculateShootTargetY(Alliance alliance) {
         // Blue alliance (+Y side) vs Red alliance (-Y side)
-        return (alliance == Alliance.BLUE) ? +12.0 : -12.0;
+        return (alliance == Alliance.BLUE) ? TARGET_Y_BLUE : TARGET_Y_RED;
     } // calculateShootTargetY
+
+    public double getTargetX() {
+        return calculateShootTargetX();
+    }
+
+    public double getTargetY(Alliance alliance) {
+        return calculateShootTargetY(alliance);
+    }
 
     /*--------------------------------------------------------------------------------------------*/
 /*
