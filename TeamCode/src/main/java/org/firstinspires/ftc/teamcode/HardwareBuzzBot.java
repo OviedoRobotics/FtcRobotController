@@ -5,10 +5,8 @@ import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
@@ -137,6 +135,10 @@ public class HardwareBuzzBot
     public final static double INTAKE_REV_REJECT  = -0.60;  // gently reject overcollect so don't send flying
     public final static double INTAKE_AUTO_REJECT = -0.95;  // make extra sure we reject overcollect in auto
 
+    public final static double TRANSPORT_SHOOT   = +0.50;   // aggressively transport while shooting
+    public final static double TRANSPORT_COLLECT = +0.20;   // gently transport while collecting
+    public final static double TRANSPORT_REV     = -0.40;   // gently reject overcollect so don't send flying
+
     protected DcMotorEx shooterMotorP   = null;  // upper
     protected DcMotorEx shooterMotorN   = null;  // lower
     public    Boolean   shooterMotorPon = false;
@@ -152,9 +154,9 @@ public class HardwareBuzzBot
     public    Servo     flowerServo = null;
     public    Boolean   flowerServoUp = false;
 
-    public final static double FLOWER_SERVO_BAR_INIT = 0.54;
+    public final static double FLOWER_SERVO_BAR_INIT = 0.56;
     public final static double FLOWER_SERVO_BAR_UP = 0.97;
-    public final static double FLOWER_SERVO_BAR_DOWN = 0.54;
+    public final static double FLOWER_SERVO_BAR_DOWN = 0.56;
 
     public    double      shooterMotorsSet   = 0.0;
     public    boolean     shooterMotorsReady = false; // Have we reached the target velocity?
@@ -390,7 +392,6 @@ public class HardwareBuzzBot
         //--------------------------------------------------------------------------------------------
         // Initialize the servos that inject the balls
         flowerServo = hwMap.servo.get("flowerServo");         // servo port 5 Control Hub
-        flowerServo.setPosition(FLOWER_SERVO_BAR_INIT);
         flowerServoUp = false;
 
         // Ensure all servos are in the initialize position (YES for auto; NO for teleop)
@@ -420,6 +421,7 @@ public class HardwareBuzzBot
         imu.resetYaw();
         turretPservoSetPosition( TURRETP_SERVO_INIT );
         turretNservoSetPosition( TURRETN_SERVO_INIT );
+        flowerServo.setPosition(FLOWER_SERVO_BAR_INIT );
     } // resetEncoders
 
     /*--------------------------------------------------------------------------------------------*/
@@ -565,7 +567,7 @@ public class HardwareBuzzBot
         
         // Categorize the AprilTags detected into:
         // A) CLUSTER GROUP: 30-33=redAudience; 34-37=redScoring; 38-41=blueAudience;  42-45=blueScoring 
-        // B) SCORABLE: Is each AprilTag detected in that cluseter "scorable" (ftcPose.roll between -90 to +90)?
+        // B) SCORABLE: Is each AprilTag detected in that cluster "scorable" (ftcPose.roll between -90 to +90)?
 
         List<LLResultTypes.FiducialResult> fiducialResults = llResult.getFiducialResults();
         for (LLResultTypes.FiducialResult fr : fiducialResults) {
@@ -672,6 +674,8 @@ public class HardwareBuzzBot
     /*--------------------------------------------------------------------------------------------*/
     public void turretPservoSetPosition( double targetPosition )
     {
+        //TODO: Update fencing to prevent shooting into cabling (proposed range 0-0.8)
+        //      OR allow turret to aim there but prevent shooting at that angle
         if( targetPosition < 0.000 ) targetPosition = 0.000;
         if( targetPosition > 1.000 ) targetPosition = 1.000;
         turretPservo.setPosition(targetPosition);
@@ -768,14 +772,22 @@ public class HardwareBuzzBot
     public double getShootDistance(Alliance alliance) {
         double currentX = robotGlobalXCoordinatePosition;
         double currentY = robotGlobalYCoordinatePosition;
-        // Positions for targets based on values from ftc2025DECODE.fmap
-        double targetX = (alliance == Alliance.BLUE)? +60.0 : +60.0;  // 6ft = 72"
-        double targetY = (alliance == Alliance.BLUE)? +60.0 : -60.0;  // 6ft = 72"
+        double targetX = calculateShootTargetX(alliance);
+        double targetY = calculateShootTargetY(alliance);
         // Compute distance to target point inside the goal
         double deltaX = targetX - currentX;
         double deltaY = targetY - currentY;
         double distance = Math.sqrt( Math.pow(deltaX,2) + Math.pow(deltaY,2) );
         return distance;
+    } // getShootDistance
+
+    /*--------------------------------------------------------------------------------------------*/
+    public double getShootDistance(double targetX, double targetY) {
+        double currentX = robotGlobalXCoordinatePosition;
+        double currentY = robotGlobalYCoordinatePosition;
+        double deltaX = targetX - currentX;
+        double deltaY = targetY - currentY;
+        return Math.sqrt( Math.pow(deltaX,2) + Math.pow(deltaY,2) );
     } // getShootDistance
 
     /*--------------------------------------------------------------------------------------------*/
@@ -800,75 +812,34 @@ public class HardwareBuzzBot
     } // computeShooterVelocity
 
     /*--------------------------------------------------------------------------------------------*/
-    public double getShootAngleDeg(Alliance alliance) {
-        double targetX = calculateShootTargetX(alliance);
-        double targetY = calculateShootTargetY(alliance);
-        // Compute distance to target point inside the goal
+    public double getShootAngleDeg(double targetX, double targetY) {
         double deltaX = targetX - robotGlobalXCoordinatePosition;
         double deltaY = targetY - robotGlobalYCoordinatePosition;
-        // Compute the angle assuming the robot is facing forward at 0 degrees
         double targetFromStraight = Math.toDegrees( Math.atan2(deltaY,deltaX) );
-        // Adjust for the current robot orientation
-        double shootAngle = targetFromStraight - robotOrientationDegrees;
-        return shootAngle;
+        return AngleWrapDegrees(targetFromStraight - robotOrientationDegrees);
     } // getShootAngleDeg
 
     /*--------------------------------------------------------------------------------------------*/
-    private double calculateShootTargetX(Alliance alliance) {
-        boolean nearSide = (alliance == Alliance.BLUE) ?
-                robotGlobalYCoordinatePosition >= 0 : robotGlobalYCoordinatePosition <= 0;
+    public double AngleWrapDegrees(double angleDegrees) {
+        while (angleDegrees < -180.0) {
+            angleDegrees += 360.0;
+        }
+        while (angleDegrees > 180.0) {
+            angleDegrees -= 360.0;
+        }
+        return angleDegrees;
+    } // AngleWrapDegrees
 
-        // Near Shooting Zone
-        if(robotGlobalXCoordinatePosition > 42) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : +60.0;
-            } else {
-                return (alliance == Alliance.BLUE) ? +60.0 : +60.0;
-            }
-        }
-        // Mid Shooting Zone
-        if(robotGlobalXCoordinatePosition > -10) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : +60.0;
-            } else {
-                return (alliance == Alliance.BLUE) ? +60.0 : +60.0;
-            }
-        }
-        // Far Shooting Zone
-        if(nearSide) {
-            return (alliance == Alliance.BLUE)? +60.0 : +60.0;
-        } else {
-            return (alliance == Alliance.BLUE) ? +60.0 : +60.0;
-        }
+    /*--------------------------------------------------------------------------------------------*/
+    private double calculateShootTargetX(Alliance alliance) {
+        // Audience scoring zone (+X side, x > 0) vs Scoring Table scoring zone (-X side, x <= 0)
+        return (robotGlobalXCoordinatePosition > 0) ? +18.0 : -18.0;
     }// calculateShootTargetX
 
     /*--------------------------------------------------------------------------------------------*/
     private double calculateShootTargetY(Alliance alliance) {
-        boolean nearSide = (alliance == Alliance.BLUE) ?
-                robotGlobalYCoordinatePosition >= 0 : robotGlobalYCoordinatePosition <= 0;
-
-        // Near Shooting Zone
-        if(robotGlobalXCoordinatePosition > 42) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            } else {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            }
-        }
-        // Mid Shooting Zone
-        if(robotGlobalXCoordinatePosition > -10) {
-            if(nearSide) {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            } else {
-                return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-            }
-        }
-        // Far Shooting Zone
-        if(nearSide) {
-            return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-        } else {
-            return (alliance == Alliance.BLUE)? +60.0 : -58.0;
-        }
+        // Blue alliance (+Y side) vs Red alliance (-Y side)
+        return (alliance == Alliance.BLUE) ? +12.0 : -12.0;
     } // calculateShootTargetY
 
     /*--------------------------------------------------------------------------------------------*/

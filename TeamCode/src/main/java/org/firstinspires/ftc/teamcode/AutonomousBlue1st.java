@@ -113,26 +113,33 @@ public class AutonomousBlue1st extends AutonomousBase {
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
         double targetAngleDegrees = -12.0;   // shoot 1st hive pollen preload angle
-        double shooterVelocity = 1440.0;     // shoot 1st hive pollen preload angle
+        double shooterVelocity = 1390.0;     // shoot 1st hive pollen preload angle
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();
+
+        // drive forward 3" so not touching the wall when we fire up the shooter (vibration!)
+        driveToPosition(-59.0, 17.1, 0.0, DRIVE_SPEED_40, TURN_SPEED_15, DRIVE_TO);
 
         // Turn on shooter to ramp up to speed
         robot.shooterMotorsSetVelocity( shooterVelocity );
         robot.setTurretAngleP(targetAngleDegrees);
 
+        // lower collector (it blocks the limelight view)
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
+
         // give the flywheel 3sec to spin up
         sleep( 3000 );
 
-        // Do we pause before shooting?
+        // Do we have an additional pause before shooting?
         if( waitBeforePL > 0 ) {
             sleep( waitBeforePL * 500 );
         }
 
-        // Shoot the 4 preload balls (10sec)
-        //robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
-        //sleep( 10000 );
+        // Shoot the 4 preload balls (7sec)
+        robot.injectorMotorP(0.4 );
+        robot.transportMotor.setPower( robot.TRANSPORT_SHOOT);
+        sleep( 7000 );
 
         // shut off shooter/injector
         robot.shooterMotorsSetVelocity( 0.0 );

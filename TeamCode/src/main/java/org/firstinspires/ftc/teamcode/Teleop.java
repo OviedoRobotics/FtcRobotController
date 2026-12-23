@@ -11,14 +11,22 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 //@Disabled
 public abstract class Teleop extends LinearOpMode {
     double  yTranslation, xTranslation, rotation;                  /* Driver control inputs */
-    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* M4otor power levels */
+    double  rearLeft, rearRight, frontLeft, frontRight, maxPower;  /* Motor power levels */
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
-    double  shooterPower = 0.71;       // shooting default. scale for location.
-    double  shooterVelocity = 1440.0;  // shooting default. scale for location.
+    public static final double DEFAULT_SHOOTER_POWER    = 0.71;
+    public static final double DEFAULT_SHOOTER_VELOCITY = 1370.0;
+    double  shooterPower    = DEFAULT_SHOOTER_POWER;   // shooting default. scale for location.
+    double  shooterVelocity = DEFAULT_SHOOTER_VELOCITY; // shooting default. scale for location.
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
+
+    // Shooting target coordinates [inches] (easily configurable here)
+    public static final double TARGET_X_AUDIENCE      =  18.0;
+    public static final double TARGET_X_SCORING_TABLE = -18.0;
+    public static final double TARGET_Y_BLUE          =  12.0;
+    public static final double TARGET_Y_RED           = -12.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
     boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
@@ -32,21 +40,18 @@ public abstract class Teleop extends LinearOpMode {
     boolean blueAlliance;   // set in the Blue/Red
     boolean farAlliance;    //
     int     aprilTagGoal;
-    boolean showApriltagTargetData = true;
 
     final int DRIVER_MODE_SINGLE_WHEEL = 1;
     final int DRIVER_MODE_STANDARD     = 2;
     final int DRIVER_MODE_DRV_CENTRIC  = 3;
     int       driverMode               = DRIVER_MODE_STANDARD;
     double    driverAngle              = 0.0;  /* for DRIVER_MODE_DRV_CENTRIC */
-    boolean wasAuto1;
+    boolean   wasAuto1;
 
     boolean enableOdometry   = true;
     boolean intakeMotorOnFwd = false;
     boolean intakeMotorOnRev = false;
     boolean shooterMotorsOn  = false;
-
-    boolean newPinpointFieldPositionUpdate = false;  // ensure we only update once per cycle
 
     Gamepad.RumbleEffect tooCloseRumbleLR;    // Too close to shoot!
     Gamepad.RumbleEffect spindexerRumbleL;    // Can't spin further LEFT!
@@ -55,9 +60,6 @@ public abstract class Teleop extends LinearOpMode {
 
     long      nanoTimeCurr=0, nanoTimePrev=0;
     double    cycleTimeElapsed, cycleTimeHz;
-
-    double    limelightTimestampCurr=0, limelightTimestampPrev=0;
-    double    limelightUpdateElapsed=0, limelightUpdateHz=0;
 
     double    targetAngleDegrees = 0.0; // should equate tp the TURRETP_SERVO_INIT in degrees!
 
@@ -195,11 +197,23 @@ public abstract class Teleop extends LinearOpMode {
                 } // switch()
             } // processDpadDriveMode
 
-            processCollector();
+            processCollectorTransporter();
             processFlowerBar();
             processShooter();
             processInjector();
-            processTurretP();
+            processTurretAutoAim();
+
+            // do we need to reset our field position? (last resort)
+            if( gamepad1.shareWasPressed() ) {
+                autoAimEnabled = false;  // don't rotate turret in the corner!!
+                robot.setTurretAngleP(0.0);
+                robot.turretPanglelOffset = 0.0;
+                if( blueAlliance ) {
+                    robot.resetGlobalCoordinatePosition( 64.20, 62.85, 180.00 );
+                } else {
+                    robot.resetGlobalCoordinatePosition( -62.90, -61.70, 0.0 );
+                }
+            } // share
 
             // Compute current cycle time
             nanoTimePrev = nanoTimeCurr;
@@ -223,6 +237,7 @@ public abstract class Teleop extends LinearOpMode {
                                 robot.turretNservoSet, robot.turretNservoCur, robot.turretNservoAng );
  //          telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
 
+            telemetry.addData("autoAimEnabled", autoAimEnabled );
             telemetry.addData("CycleTime", "%.1f msec (%.1f Hz)", cycleTimeElapsed, cycleTimeHz);
             telemetry.update();
 
@@ -230,7 +245,6 @@ public abstract class Teleop extends LinearOpMode {
 //          robot.waitForTick(40);
         } // opModeIsActive
 
-//  robot.spinServoCR.setPower(0.0);  // only for spinServoCR (not currently used)
     } // runOpMode
 
     /*---------------------------------------------------------------------------------*/
@@ -248,13 +262,6 @@ public abstract class Teleop extends LinearOpMode {
         if( enableOdometry ) {
             robot.updatePinpointFieldPosition();
         } // enableOdometry
-        // Did we start with a non-zero angle and need to reset?
-/*        if( gamepad1.touchpadWasPressed() ){
-            // Ensure robot is aligned to 0deg before pressing!
-            // (x,y location less critical; can be updated via AprilTag)
-            robot.resetGlobalCoordinatePosition( 0.0, 0.0, 0.0 );
-        }
- */
     } // performEveryLoopTeleop
 
     /*---------------------------------------------------------------------------------*/
@@ -500,17 +507,19 @@ public abstract class Teleop extends LinearOpMode {
     } // processDriverCentricDriveMode
 
     /*---------------------------------------------------------------------------------*/
-    void processCollector() {
+    void processCollectorTransporter() {
         if( gamepad2.crossWasPressed() )
         {
             if (intakeMotorOnFwd == false){
-                // Turn on collector in FORWARD
+                // Turn on collector and transporter in FORWARD
                 robot.intakeMotor.setPower( robot.INTAKE_FWD_COLLECT );
+                robot.transportMotor.setPower( robot.TRANSPORT_COLLECT);
                 intakeMotorOnFwd = true;
                 intakeMotorOnRev = false;
             } else{
-                // Shut OFF collector
-                robot.intakeMotor.setPower(0.00);
+                // Shut OFF collector/transporter
+                robot.intakeMotor.setPower(0.0);
+                robot.transportMotor.setPower(0.0);
                 intakeMotorOnFwd = false;
                 intakeMotorOnRev = false;
             }
@@ -521,15 +530,31 @@ public abstract class Teleop extends LinearOpMode {
             if (intakeMotorOnRev == false){
                 // Turn on collector in REVERSE
                 robot.intakeMotor.setPower( robot.INTAKE_REV_REJECT );
+                robot.transportMotor.setPower( robot.TRANSPORT_REV );
                 intakeMotorOnFwd = false;
                 intakeMotorOnRev = true;
             } else{
                 // Shut OFF collector
-                robot.intakeMotor.setPower(0.00);
+                robot.intakeMotor.setPower(0.0);
+                robot.transportMotor.setPower(0.0);
                 intakeMotorOnFwd = false;
                 intakeMotorOnRev = false;
             }
         } // square
+
+        // Do we have have a ball stuck in the shooter
+        if( gamepad2.right_bumper ) {
+            robot.intakeMotor.setPower( robot.INTAKE_REV_REJECT );
+            robot.transportMotor.setPower( robot.TRANSPORT_REV );
+            robot.injectorMotorP(-1.0);
+            robot.shooterMotorP.setPower( -1.0 );
+        } else if( gamepad2.rightBumperWasReleased() ) {
+            robot.intakeMotor.setPower( 0.0 );
+            robot.transportMotor.setPower( 0.0 );
+            robot.injectorMotorP(0.0 );
+            robot.shooterMotorsSetVelocity( 0.0 );
+        }
+
     } // processCollector
 
     /*---------------------------------------------------------------------------------*/
@@ -538,11 +563,10 @@ public abstract class Teleop extends LinearOpMode {
         if( gamepad2.circleWasPressed() )
         {
             if (shooterMotorsOn == false){
-//              robot.shooterMotorsSetPower( shooterPower );
                 robot.shooterMotorsSetVelocity( shooterVelocity );
                 shooterMotorsOn = true;
+                robot.injectorMotorP(-0.5 ); // prevent force-thru when not shooting
             } else {
-//              robot.shooterMotorsSetPower( 0.0 );
                 robot.shooterMotorsSetVelocity( 0.0 );
                 shooterMotorsOn = false;
             }
@@ -550,22 +574,83 @@ public abstract class Teleop extends LinearOpMode {
         // give driver a way to tweak shooter power
         if( gamepad1.rightBumperWasPressed() ) {
             shooterVelocity += 10.0;
-            robot.shooterMotorsSetVelocity( shooterVelocity );
+            if (shooterMotorsOn) {
+                robot.shooterMotorsSetVelocity(shooterVelocity);
+            }
         }
         else if( gamepad1.leftBumperWasPressed() ) {
             shooterVelocity -= 10.0;
-            robot.shooterMotorsSetVelocity( shooterVelocity );
+            if (shooterMotorsOn) {
+                robot.shooterMotorsSetVelocity(shooterVelocity);
+            }
         }
         
     } // processShooter
 
     /*---------------------------------------------------------------------------------*/
+    void processTurretAutoAim() {
+        double targetX = (robot.robotGlobalXCoordinatePosition > 0) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
+        double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
+
+        // Do we want to use auto-aim? (so long as the button is held...)
+        if( autoAimEnabled ) {
+            // now that we have the latest coordinate update, compute the auto-aim parameters
+            odoShootDistance = robot.getShootDistance(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+            // set the turret angle and shooter power
+            isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
+            shooterPower = robot.computeShooterPower(odoShootDistance);
+            if(shooterMotorsOn) {
+                robot.shooterMotorsSetPower(shooterPower);
+            }
+        } // autoAimEnabled
+        else {
+            // We're not going to use it to auto-aim, but still compute it for telemetry
+            odoShootDistance = robot.getShootDistance(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+        }
+        // Has something gone wrong and we want to reset to manual straight-on mode?
+/*
+        if (gamepad1.crossWasPressed() ) {
+            if (autoAimEnabled) {
+                // reset turret to the center (0 deg) and reset shooter power/velocity to this year's defaults
+                autoAimEnabled = false;
+                robot.turretPanglelOffset = 0.0;
+                robot.setTurretAngleP(0.0);
+                shooterPower = DEFAULT_SHOOTER_POWER;
+                shooterVelocity = DEFAULT_SHOOTER_VELOCITY;
+                if (shooterMotorsOn) {
+                    robot.shooterMotorsSetVelocity(shooterVelocity);
+                }
+            } else {
+                autoAimEnabled = true;
+            }
+        }
+*/
+        // Does the driver want a manual adjustment of the auto-aim angle?
+        leftTriggerPressLast  = leftTriggerPressNow;
+        leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
+        rightTriggerPressLast = rightTriggerPressNow;
+        rightTriggerPressNow  = (gamepad1.right_trigger > 0.25);
+
+        if( leftTriggerPressNow && !leftTriggerPressLast  ) {
+            robot.turretPanglelOffset += 3.0; // degrees
+            if( robot.turretPanglelOffset > 15.0 ) robot.turretPanglelOffset = 15.0;
+            robot.setTurretAngleP(targetAngleDegrees);
+        } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
+            robot.turretPanglelOffset -= 3.0; // degrees
+            if( robot.turretPanglelOffset < -15.0 ) robot.turretPanglelOffset = -15.0;
+            robot.setTurretAngleP(targetAngleDegrees);
+        }
+    } // processTurretAutoAim
+
+    /*---------------------------------------------------------------------------------*/
     void processInjector() {
         // Check for an OFF-to-ON toggle of the gamepad2 TRIANGLE button (toggles shooter/injector)
         if( gamepad2.triangle )  {
-            robot.injectorMotorP(0.4 );
-        } else {
-            robot.injectorMotorP(0.0 );
+            robot.injectorMotorP(0.4 ); // changing this affects shooter distance!!
+        } else if( shooterMotorsOn ) {
+            robot.injectorMotorP(-0.5 ); // prevent force-thru by collector when not shooting
         } // triangle
     } // processInjector
 
@@ -583,48 +668,5 @@ public abstract class Teleop extends LinearOpMode {
             }
         } // triangle
     } // processFlowerBar
-
-    /*---------------------------------------------------------------------------------*/
-     void processTurretP() {
-        // Does the driver want a manual adjustment of the auto-aim angle?
-        leftTriggerPressLast  = leftTriggerPressNow;
-        leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
-        rightTriggerPressLast = rightTriggerPressNow;
-        rightTriggerPressNow  = (gamepad1.right_trigger > 0.25);
-
-        if( leftTriggerPressNow && !leftTriggerPressLast  ) {
-          targetAngleDegrees -= 5.0; // degrees
-        } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
-            targetAngleDegrees += 5.0; // degrees
-        }
-        // give driver a way to reset turret to 0deg
-        if( gamepad1.triangleWasPressed() || gamepad1.crossWasPressed() ) {
-            targetAngleDegrees = 0.0;
-        }
-
-         if (autoAimEnabled) {
-             targetAngleDegrees = -robot.robotOrientationDegrees; // robot.turretPanglelOffset
-         }
-
-        robot.setTurretAngleP(targetAngleDegrees);
-    } // processTurretP
-
-    /*---------------------------------------------------------------------------------*/
-    void ensureShooterCollectorBothOn() {
-        // Ensure collector is ON
-        if (intakeMotorOnFwd == false){
-            // Turn on collector in FORWARD
-            robot.intakeMotor.setPower( 1.00 );
-            intakeMotorOnFwd = true;
-            intakeMotorOnRev = false;
-//          sleep(50); // allow collector to start up before spindexing!
-        }
-       // Ensure shooter is ON
-       if (shooterMotorsOn == false){
-           robot.shooterMotorsSetPower( shooterPower );
-           shooterMotorsOn = true;
-       }
-    } // ensureShooterCollectorBothOn
-
 
 } // Teleop

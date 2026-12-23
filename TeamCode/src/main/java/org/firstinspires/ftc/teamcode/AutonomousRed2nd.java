@@ -63,7 +63,7 @@ public class AutonomousRed2nd extends AutonomousBase {
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
-        double shooterVelocity = 1440.0;     // shoot 2nd hive pollen preload angle
+        double shooterVelocity = 1390.0;     // shoot 1st hive pollen preload angle
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();
@@ -89,14 +89,13 @@ public class AutonomousRed2nd extends AutonomousBase {
             sleep(100);
         }
 
-        // Do we have an additional pause before shooting?
-        if( waitBeforePL > 0 ) {
-            sleep( waitBeforePL * 500 );
-        }
+        // Limelight can see the AprilTags "up" before hive is fully up.  Give it time...
+        sleep( 1500 );
 
-        // Shoot the 4 preload balls (10sec)
+        // Shoot the 4 preload balls (7sec)
         robot.injectorMotorP(0.4 );
-        sleep( 10000 );
+        robot.transportMotor.setPower( robot.TRANSPORT_SHOOT);
+        sleep( 7000 );
 
         // shut off shooter/injector
         robot.shooterMotorsSetVelocity( 0.0 );
