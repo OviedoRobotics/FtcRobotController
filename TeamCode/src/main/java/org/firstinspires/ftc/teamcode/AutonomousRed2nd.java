@@ -11,11 +11,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 //@Disabled
 public class AutonomousRed2nd extends AutonomousBase {
 
-    // These constants define the desired driving/control characteristics
-    // The can/should be tweaked to suite the specific robot drivetrain.
-    static final boolean DRIVE_Y = true;    // Drive forward/backward
-    static final boolean DRIVE_X = false;   // Drive right/left (not DRIVE_Y)
-
     @Override
     public void runOpMode() throws InterruptedException {
 
@@ -43,8 +38,10 @@ public class AutonomousRed2nd extends AutonomousBase {
 
         //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
-            // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
-            mainAutonomous();
+//         testOdometryDrive();
+//         testFindFieldCenter(2); // red 2nd
+           // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
+           mainAutonomous();
         }
 
         robot.limelightStop();
@@ -63,7 +60,7 @@ public class AutonomousRed2nd extends AutonomousBase {
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
-        double shooterVelocity = 1390.0;     // shoot 1st hive pollen preload angle
+        double shooterVelocity = 1390.0;     // shoot 2nd pollen turret velocity
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();
@@ -103,8 +100,8 @@ public class AutonomousRed2nd extends AutonomousBase {
 
         // Drive to parking area via waypoint so we can strafe into position safely
         driveToPosition(52.2, 6.2, 180.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
-        driveToPosition(46.7, 31.2, 270.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
-        driveToPosition(51.6, 56.2, 270.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+        driveToPosition(46.7, 31.2, -90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(51.6, 56.2, -90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
 
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();

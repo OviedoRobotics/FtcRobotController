@@ -11,11 +11,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 //@Disabled
 public class AutonomousBlue1st extends AutonomousBase {
 
-    // These constants define the desired driving/control characteristics
-    // The can/should be tweaked to suite the specific robot drivetrain.
-    static final boolean DRIVE_Y = true;    // Drive forward/backward
-    static final boolean DRIVE_X = false;   // Drive right/left (not DRIVE_Y)
-
     @Override
     public void runOpMode() throws InterruptedException {
 
@@ -43,7 +38,8 @@ public class AutonomousBlue1st extends AutonomousBase {
 
         //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
-//         unitTestOdometryDrive();
+//         testOdometryDrive();
+//         testFindFieldCenter(3); // blue 1st
            // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
            mainAutonomous();
         }
@@ -56,55 +52,6 @@ public class AutonomousBlue1st extends AutonomousBase {
     } /* runOpMode() */
 
     /*--------------------------------------------------------------------------------------------*/
-    // TEST CODE: Verify gyro/encoder-based motion functions against a tape measure
-    private void testGyroDrive() {
-        double startAngle;
-        gyroDrive(DRIVE_SPEED_20, DRIVE_Y, 12.0, 999.9, DRIVE_THRU ); // Drive FWD 12" along current heading
-        gyroDrive(DRIVE_SPEED_20, DRIVE_X, 12.0, 999.9, DRIVE_TO  ); // Strafe RIGHT 12" along current heading
-        // What is our starting angle?
-        startAngle = getAngle();
-        gyroTurn(TURN_SPEED_20, (startAngle + 45) );   // Turn CW 45 degrees
-    } // testGyroDrive
-
-    /*--------------------------------------------------------------------------------------------*/
-    // TEST CODE: Verify odometry-based motion functions against a tape measure
-    private void unitTestOdometryDrive() {
-        double driveTime;
-        telemetry.addData("Target", "x=24.0, y=0.0f, 0.00 deg (50%)");
-        // reset our timer and drive forward 24"
-        autonomousTimer.reset();
-        driveToPosition(24.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
-        driveTime = autonomousTimer.milliseconds() / 1000.0;
-        performEveryLoopAuto();  // ensure our odometry is updated
-        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-        telemetry.addData("Drive Time", "%.3f sec", driveTime);
-        telemetry.update();
-        sleep(3000);
-
-        telemetry.addData("Target", "x=24.0, y=24.0f, 0.00 deg (50%)");
-        // reset our timer and drive left 24"
-        autonomousTimer.reset();
-        driveToPosition(24.0, 24.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
-        driveTime = autonomousTimer.milliseconds() / 1000.0;
-        performEveryLoopAuto();  // ensure our odometry is updated
-        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-        telemetry.addData("Drive Time", "%.3f sec", driveTime);
-        telemetry.update();
-        sleep(3000);
-
-        telemetry.addData("Target", "x=24.0, y=24.0f, 90 deg (50%)");
-        // reset our timer and rotate 90deg
-        autonomousTimer.reset();
-        driveToPosition(24.0, 24.0, 90.0, DRIVE_SPEED_50, TURN_SPEED_50, DRIVE_TO);
-        driveTime = autonomousTimer.milliseconds() / 1000.0;
-        performEveryLoopAuto();  // ensure our odometry is updated
-        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-        telemetry.addData("Drive Time", "%.3f sec", driveTime);
-        telemetry.update();
-        sleep(24000);
-    } // unitTestOdometryDrive
-
-    /*--------------------------------------------------------------------------------------------*/
     /* Autonomous Shoot First (symmetric for RED or BLUE)                                         */
     /*   1 Score preloads                                                                         */
     /*   2 Collect from tick marks (1, 2)                                                         */
@@ -113,7 +60,7 @@ public class AutonomousBlue1st extends AutonomousBase {
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
         double targetAngleDegrees = -12.0;   // shoot 1st hive pollen preload angle
-        double shooterVelocity = 1390.0;     // shoot 1st hive pollen preload angle
+        double shooterVelocity = 1390.0;     // shoot 1st pollen turret velocity
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();

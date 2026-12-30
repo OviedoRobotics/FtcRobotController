@@ -15,6 +15,11 @@ public abstract class AutonomousBase extends LinearOpMode {
     /* Declare OpMode members. */
     HardwareBuzzBot robot = new HardwareBuzzBot();
 
+    // These constants define the desired driving/control characteristics
+    // The can/should be tweaked to suite the specific robot drivetrain.
+    static final boolean DRIVE_Y = true;    // Drive forward/backward
+    static final boolean DRIVE_X = false;   // Drive right/left (not DRIVE_Y)
+
     static final int     DRIVE_TO             = 1;       // ACCURACY: tighter tolerances, and slows then stops at final position
     static final int     DRIVE_THRU           = 2;       // SPEED: looser tolerances, and leave motors running (ready for next command)
     static final double  P_DRIVE_COEFF        = 0.005;   // Larger is more responsive, but also less stable
@@ -73,11 +78,21 @@ public abstract class AutonomousBase extends LinearOpMode {
     boolean     redAlliance      = true;   // Is alliance BLUE (true) or RED (false)?  Replaced in the individual autonomous programs!
     int         initMenuSelected = 1;      // start on the first entry
     int         initMenuMax      = 1;      // we have 1 total entries
+    int         shoot1st_program = 2;      // Which autonomous routine should we run for the shoot 1st autonomous?
+                                           // 1 = Coordinated 3-tip (4 preload, side flower, wait, garden, park)
+                                           // 2 = Solo 2-tip (4 preload, side flower, rear flower, park)
+                                           // 3 = Shoot Preload & Park
+                                           // 4 = Only Park
+    int         shoot2nd_program = 1;      // Which autonomous routine should we run for the shoot 2nd autonomous?
+                                           // 1 = Coordinated 3-tip (wait, 4 preload, rear flower, park)
+                                           // 2 = Solo 2-tip (wait, 4 preload, side flower, rear flower, park)
+                                           // 3 = Shoot Preload & Park (wait, shoot, park)
+                                           // 4 = Only Park
     int         waitBeforePL     = 0;      // wait before shooting preload [seconds]
 
     boolean     showAprilTagTelemetry = true;   // enable for debugging; disable when not needed
-    
-        //---------------------------------------------------------------------------------------
+
+    //---------------------------------------------------------------------------------------
 
     ElapsedTime autonomousTimer     = new ElapsedTime();  // overall
     ElapsedTime motionTimer         = new ElapsedTime();  // for driving
@@ -886,5 +901,92 @@ protected boolean driveToXY(double xTarget, double yTarget, double angleTarget, 
         }
         return angleDegrees;
     } // AngleWrapDegrees
+
+    /*--------------------------------------------------------------------------------------------*/
+    // TEST CODE: Verify gyro/encoder-based motion functions against a tape measure
+    public void testGyroDrive() {
+        double startAngle;
+        gyroDrive(DRIVE_SPEED_20, DRIVE_Y, 12.0, 999.9, DRIVE_THRU ); // Drive FWD 12" along current heading
+        gyroDrive(DRIVE_SPEED_20, DRIVE_X, 12.0, 999.9, DRIVE_TO  ); // Strafe RIGHT 12" along current heading
+        // What is our starting angle?
+        startAngle = getAngle();
+        gyroTurn(TURN_SPEED_20, (startAngle + 45) );   // Turn CW 45 degrees
+    } // testGyroDrive
+
+    /*--------------------------------------------------------------------------------------------*/
+    // TEST CODE: Verify odometry-based motion functions against a tape measure
+    public void testOdometryDrive() {
+        double driveTime;
+        telemetry.addData("Target", "x=24.0, y=0.0f, 0.00 deg (50%)");
+        // reset our timer and drive forward 24"
+        autonomousTimer.reset();
+        driveToPosition(24.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
+        driveTime = autonomousTimer.milliseconds() / 1000.0;
+        performEveryLoopAuto();  // ensure our odometry is updated
+        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
+        telemetry.addData("Drive Time", "%.3f sec", driveTime);
+        telemetry.update();
+        sleep(3000);
+
+        telemetry.addData("Target", "x=24.0, y=24.0f, 0.00 deg (50%)");
+        // reset our timer and drive left 24"
+        autonomousTimer.reset();
+        driveToPosition(24.0, 24.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
+        driveTime = autonomousTimer.milliseconds() / 1000.0;
+        performEveryLoopAuto();  // ensure our odometry is updated
+        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
+        telemetry.addData("Drive Time", "%.3f sec", driveTime);
+        telemetry.update();
+        sleep(3000);
+
+        telemetry.addData("Target", "x=24.0, y=24.0f, 90 deg (50%)");
+        // reset our timer and rotate 90deg
+        autonomousTimer.reset();
+        driveToPosition(24.0, 24.0, 90.0, DRIVE_SPEED_50, TURN_SPEED_50, DRIVE_TO);
+        driveTime = autonomousTimer.milliseconds() / 1000.0;
+        performEveryLoopAuto();  // ensure our odometry is updated
+        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
+        telemetry.addData("Drive Time", "%.3f sec", driveTime);
+        telemetry.update();
+        sleep(24000);
+    } // testOdometryDrive
+
+    /*--------------------------------------------------------------------------------------------*/
+    /* TEST CODE: Find center of the field for odometry                                           */
+    /* This routine is used to confirm the correct starting field positions (x,y,angle) have      */
+    /* been defined.  It assumes the center of the field is <0,0> and that starting against one   */
+    /* wall and driving to the other side should result in a position against the opposite wall.  */
+    /* Be sure to call  robot.resetGlobalCoordinatePosition() before calling this routine.        */
+    /*--------------------------------------------------------------------------------------------*/
+    public void testFindFieldCenter( int start_position ) {
+        // a) drive from the starting position to the center of the field
+        // b) rotate 180 degrees
+        // c) back toward the wall quickly
+        // d) back slowly to the final position
+        switch( start_position ) {
+            case 1: // red 1st
+                break;
+            case 2: // red 2nd
+                break;
+            case 3: // blue 1st
+                break;
+            case 4: // blue 2nd
+                driveToPosition(0.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_15, DRIVE_THRU);
+                driveToPosition(0.0, 0.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
+                driveToPosition(50.0, 2.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
+                driveToPosition(62.0, 6.2, 180.0, DRIVE_SPEED_10, TURN_SPEED_15, DRIVE_TO);
+                break;
+            default:
+                break;
+        } // switch
+        // pause here, displaying current odometry position, to assess the outcome
+        // (we do this because odometry navigation has tolernaces, so we won't end at the exact commanded position)
+        for(int i=0;i<40;i++){
+            performEveryLoopAuto();  // ensure our odometry is updated during the pause
+            telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
+            telemetry.update();
+            sleep(500);
+        }
+    } // testFindFieldCenter
 
 } // AutonomousBase

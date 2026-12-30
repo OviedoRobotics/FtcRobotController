@@ -610,7 +610,7 @@ public abstract class Teleop extends LinearOpMode {
             odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
         }
         // Has something gone wrong and we want to reset to manual straight-on mode?
-/*
+
         if (gamepad1.crossWasPressed() ) {
             if (autoAimEnabled) {
                 // reset turret to the center (0 deg) and reset shooter power/velocity to this year's defaults
@@ -626,7 +626,7 @@ public abstract class Teleop extends LinearOpMode {
                 autoAimEnabled = true;
             }
         }
-*/
+
         // Does the driver want a manual adjustment of the auto-aim angle?
         leftTriggerPressLast  = leftTriggerPressNow;
         leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);

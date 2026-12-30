@@ -11,11 +11,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 //@Disabled
 public class AutonomousBlue2nd extends AutonomousBase {
 
-    // These constants define the desired driving/control characteristics
-    // The can/should be tweaked to suite the specific robot drivetrain.
-    static final boolean DRIVE_Y = true;    // Drive forward/backward
-    static final boolean DRIVE_X = false;   // Drive right/left (not DRIVE_Y)
-
     @Override
     public void runOpMode() throws InterruptedException {
 
@@ -43,8 +38,10 @@ public class AutonomousBlue2nd extends AutonomousBase {
 
         //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
-            // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
-            mainAutonomous();
+//         testOdometryDrive();
+//         testFindFieldCenter(4); // blue 2nd
+           // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
+           mainAutonomous();
         }
 
         robot.limelightStop();
@@ -61,22 +58,9 @@ public class AutonomousBlue2nd extends AutonomousBase {
     /*   3 Drive back to launch zone                                                              */
     /*   4 Score collected balls                                                                  */
     /*--------------------------------------------------------------------------------------------*/
-    private void mainAutonomousOdomCheck() {
-        driveToPosition(0.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_15, DRIVE_THRU);
-        driveToPosition(0.0, 0.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
-        driveToPosition(50.0, 2.0, 180.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_THRU);
-        driveToPosition(62.0, 6.2, 180.0, DRIVE_SPEED_10, TURN_SPEED_15, DRIVE_TO);
-        for(int i=0;i<40;i++){
-            performEveryLoopAuto();  // ensure our odometry is updated
-            telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-            telemetry.update();
-            sleep(500);
-        }
-    }
-
     private void mainAutonomous() {
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
-        double shooterVelocity = 1390.0;     // shoot 1st hive pollen preload angle
+        double shooterVelocity = 1390.0;     // shoot 2nd pollen turret velocity
 
         // Start the autonomous timer so we know how much time is remaining when cycling samples
         autonomousTimer.reset();

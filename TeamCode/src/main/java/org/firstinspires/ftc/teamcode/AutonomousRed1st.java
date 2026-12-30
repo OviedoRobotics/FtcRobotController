@@ -11,11 +11,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 //@Disabled
 public class AutonomousRed1st extends AutonomousBase {
 
-    // These constants define the desired driving/control characteristics
-    // The can/should be tweaked to suite the specific robot drivetrain.
-    static final boolean DRIVE_Y = true;    // Drive forward/backward
-    static final boolean DRIVE_X = false;   // Drive right/left (not DRIVE_Y)
-
     @Override
     public void runOpMode() throws InterruptedException {
 
@@ -43,10 +38,26 @@ public class AutonomousRed1st extends AutonomousBase {
 
         //---------------------------------------------------------------------------------
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
-//         unitTestOdometryDrive();
-           // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
-           mainAutonomous();
-        }
+//         testOdometryDrive();
+//         testFindFieldCenter(1); // red 1st
+           // AUTONOMOUS ROUTINE:  The following methods are our main autonomous
+           switch( shoot1st_program ) {
+               case 1 :
+                  break;
+               case 2:
+                  SoloTwoTip();
+                  break;
+               case 3: 
+                  ShootPreloadAndPark();
+                  break;
+               case 4:
+                  OnlyPark();
+                  break;
+               default:
+                  break;
+           } // switch
+           
+        } // opModeIsActive
 
         robot.limelightStop();
         
@@ -56,66 +67,109 @@ public class AutonomousRed1st extends AutonomousBase {
     } /* runOpMode() */
 
     /*--------------------------------------------------------------------------------------------*/
-    // TEST CODE: Verify gyro/encoder-based motion functions against a tape measure
-    private void testGyroDrive() {
-        double startAngle;
-        gyroDrive(DRIVE_SPEED_20, DRIVE_Y, 12.0, 999.9, DRIVE_THRU ); // Drive FWD 12" along current heading
-        gyroDrive(DRIVE_SPEED_20, DRIVE_X, 12.0, 999.9, DRIVE_TO  ); // Strafe RIGHT 12" along current heading
-        // What is our starting angle?
-        startAngle = getAngle();
-        gyroTurn(TURN_SPEED_20, (startAngle + 45) );   // Turn CW 45 degrees
-    } // testGyroDrive
+    /* Shoot 1st Autonomous Routine #2 (shoot on both hives for a solo 2-tip)                     */
+    /*--------------------------------------------------------------------------------------------*/
+    private void SoloTwoTip() {
+        double targetAngleDegrees1 = -12.0;   // shoot 1st hive pollen preload angle
+        double targetAngleDegrees2 = -161.5;   // shoot 1st hive pollen preload angle
+        double shooterVelocity1 = 1390.0;     // shoot 1st pollen turret velocity
+        double shooterVelocity2 = 1390.0;     // shoot 1st pollen turret velocity
+
+        // Start the autonomous timer so we know how much time is remaining when we park
+        autonomousTimer.reset();
+
+        // drive forward 3" so not touching the wall when we fire up the shooter (vibration!)
+        driveToPosition(59.0, -17.1, 180.0, DRIVE_SPEED_40, TURN_SPEED_15, DRIVE_TO);
+
+        // Turn on shooter to ramp up to speed
+        robot.shooterMotorsSetVelocity( shooterVelocity1 );
+        robot.setTurretAngleP(targetAngleDegrees1);
+
+        // lower collector (it blocks the limelight view)
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
+
+        // give the flywheel 3sec to spin up
+        sleep( 3000 );
+
+        // Do we have an additional pause before shooting?
+        if( waitBeforePL > 0 ) {
+            sleep( waitBeforePL * 500 );
+        }
+
+        // Shoot the 4 preload balls (4sec)
+        robot.injectorMotorP( 0.4 );
+        robot.transportMotor.setPower( robot.TRANSPORT_SHOOT);
+        sleep( 4000 );
+        // shut off shooter/injector
+        robot.shooterMotorsSetVelocity( 0.0 );
+        robot.setTurretAngleP(0.0);
+
+        // start navigating toward side flower
+        driveToPosition(41.44, -34.02, -130.54, DRIVE_SPEED_50, TURN_SPEED_20, DRIVE_THRU);
+
+        // lower flower bar
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
+
+        // finish navigation to side flower, stopping just short
+        driveToPosition(24.14, -50.04, -90.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_TO);
+
+        // turn on collector and transporter
+        robot.intakeMotor.setPower( robot.INTAKE_FWD_COLLECT );
+        robot.transportMotor.setPower( robot.TRANSPORT_COLLECT);
+
+        // perform a 1.5 sec timed-drive to ensure we fully engage the flower up to the wall
+        // and to give collector time to intake
+        timeDriveStraight( DRIVE_SPEED_10, 2000 );
+        timeDriveStraight( -DRIVE_SPEED_10, 1000 );
+        timeDriveStraight( DRIVE_SPEED_10, 1000 );
+        timeDriveStraight( -DRIVE_SPEED_10, 1000 );
+
+        // slowly back away from the flower and turn toward rear wall
+        driveToPosition(24.27, -50.0, -90.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_THRU);
+        driveToPosition(-4.62, -52.71, -180.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_THRU);
+
+        // turn off collector and transporter
+        robot.intakeMotor.setPower( 0.0 );
+        robot.transportMotor.setPower( 0.0 );
+
+        // Turn on shooter to ramp up to speed
+        robot.shooterMotorsSetVelocity( shooterVelocity2 );
+        robot.setTurretAngleP(targetAngleDegrees2);
+
+        // navigate to shooting position
+        driveToPosition(-47.56, -27.02, -180.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_TO);
+
+        sleep( 30000 );
+
+        // Shoot the 4 side flower pollen
+        robot.injectorMotorP( 0.4 );
+        robot.transportMotor.setPower( robot.TRANSPORT_SHOOT);
+        sleep( 4000 );
+        // shut off shooter/injector
+        robot.shooterMotorsSetVelocity( 0.0 );
+        robot.setTurretAngleP(0.0);
+
+        // TODO: collect/shoot from rear flower...
+
+        // Drive to parking area via waypoint so we can strafe into position safely
+        driveToPosition(52.2, -17.1, 180.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(39.4, -36.1, 90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(-7.8, -57.1, 90.0, DRIVE_SPEED_70, TURN_SPEED_20, DRIVE_THRU);
+        driveToPosition(-19.8, -58.1, 90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+
+        // ensure motors are turned off even if we run out of time
+        robot.driveTrainMotorsZero();
+        sleep(1000);
+    } // SoloTwoTip
 
     /*--------------------------------------------------------------------------------------------*/
-    // TEST CODE: Verify odometry-based motion functions against a tape measure
-    private void unitTestOdometryDrive() {
-        double driveTime;
-        telemetry.addData("Target", "x=24.0, y=0.0f, 0.00 deg (50%)");
-        // reset our timer and drive forward 24"
-        autonomousTimer.reset();
-        driveToPosition(24.0, 0.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
-        driveTime = autonomousTimer.milliseconds() / 1000.0;
-        performEveryLoopAuto();  // ensure our odometry is updated
-        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-        telemetry.addData("Drive Time", "%.3f sec", driveTime);
-        telemetry.update();
-        sleep(3000);
-
-        telemetry.addData("Target", "x=24.0, y=24.0f, 0.00 deg (50%)");
-        // reset our timer and drive left 24"
-        autonomousTimer.reset();
-        driveToPosition(24.0, 24.0, 0.0, DRIVE_SPEED_50, TURN_SPEED_40, DRIVE_TO);
-        driveTime = autonomousTimer.milliseconds() / 1000.0;
-        performEveryLoopAuto();  // ensure our odometry is updated
-        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-        telemetry.addData("Drive Time", "%.3f sec", driveTime);
-        telemetry.update();
-        sleep(3000);
-
-        telemetry.addData("Target", "x=24.0, y=24.0f, 90 deg (50%)");
-        // reset our timer and rotate 90deg
-        autonomousTimer.reset();
-        driveToPosition(24.0, 24.0, 90.0, DRIVE_SPEED_50, TURN_SPEED_50, DRIVE_TO);
-        driveTime = autonomousTimer.milliseconds() / 1000.0;
-        performEveryLoopAuto();  // ensure our odometry is updated
-        telemetry.addData("Odometry", "x=%.2f, y=%.2f, %.2f deg", robotGlobalXCoordinatePosition, robotGlobalYCoordinatePosition, Math.toDegrees(robotOrientationRadians));
-        telemetry.addData("Drive Time", "%.3f sec", driveTime);
-        telemetry.update();
-        sleep(24000);
-    } // unitTestOdometryDrive
-
+    /* Shoot 1st Autonomous Routine #3 (shoot preloads and then park)                             */
     /*--------------------------------------------------------------------------------------------*/
-    /* Autonomous Shoot First (symmetric for RED or BLUE)                                         */
-    /*   1 Score preloads                                                                         */
-    /*   2 Collect from tick marks (1, 2)                                                         */
-    /*   3 Drive back to launch zone                                                              */
-    /*   4 Score collected balls                                                                  */
-    /*--------------------------------------------------------------------------------------------*/
-    private void mainAutonomous() {
+    private void ShootPreloadAndPark() {
         double targetAngleDegrees = -12.0;   // shoot 1st hive pollen preload angle
-        double shooterVelocity = 1390.0;     // shoot 1st hive pollen preload angle
+        double shooterVelocity = 1390.0;     // shoot 1st pollen turret velocity
 
-        // Start the autonomous timer so we know how much time is remaining when cycling samples
+        // Start the autonomous timer so we know how much time is remaining when we park
         autonomousTimer.reset();
 
         // drive forward 3" so not touching the wall when we fire up the shooter (vibration!)
@@ -139,7 +193,7 @@ public class AutonomousRed1st extends AutonomousBase {
         // Shoot the 4 preload balls (7sec)
         robot.injectorMotorP(0.4 );
         robot.transportMotor.setPower( robot.TRANSPORT_SHOOT);
-        sleep( 7000 );
+        sleep( 4000 );
 
         // shut off shooter/injector
         robot.shooterMotorsSetVelocity( 0.0 );
@@ -154,6 +208,33 @@ public class AutonomousRed1st extends AutonomousBase {
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();
         sleep(1000);
-    } // mainAutonomous
+    } // ShootPreloadAndPark
+
+    /*--------------------------------------------------------------------------------------------*/
+    /* Shoot 1st Autonomous Routine #4 (only park)                                                */
+    /*--------------------------------------------------------------------------------------------*/
+    private void OnlyPark() {
+
+        // drive forward 3" so not touching the wall when we navigate
+        driveToPosition(59.0, -17.1, 180.0, DRIVE_SPEED_40, TURN_SPEED_15, DRIVE_TO);
+
+        // lower collector (but with flower bar still up)
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
+
+        // Do we have an additional pause before parking?
+        if( waitBeforePL > 0 ) {
+            sleep( waitBeforePL * 500 );
+        }
+
+        // Drive to parking area via waypoint so we can strafe into position safely
+        driveToPosition(52.2, -17.1, 180.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(39.4, -36.1, 90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(-7.8, -57.1, 90.0, DRIVE_SPEED_70, TURN_SPEED_20, DRIVE_THRU);
+        driveToPosition(-19.8, -58.1, 90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+
+        // ensure motors are turned off even if we run out of time
+        robot.driveTrainMotorsZero();
+        sleep(1000);
+    } // OnlyPark
 
 } /* AutonomousRed1st */
