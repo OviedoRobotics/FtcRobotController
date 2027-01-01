@@ -228,7 +228,7 @@ public abstract class Teleop extends LinearOpMode {
             telemetry.addLine("POLLEN TURRET");
             telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",
                                 robot.turretPservoSet, robot.turretPservoCur, robot.turretPservoAng );
-            telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
+            telemetry.addData(" Flywheel Set/Cur", "%.0f  %.0f ticks/sec", robot.shooterTargetVel, robot.shooterMotorPVel );
 
             telemetry.addLine("NECTAR TURRET");
             telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",

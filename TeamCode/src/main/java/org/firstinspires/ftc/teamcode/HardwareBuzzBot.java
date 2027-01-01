@@ -523,6 +523,13 @@ public class HardwareBuzzBot
     public void shooterMotorsSetVelocity( double shooterVelocity )
     {
         shooterMotorP.setVelocity( shooterVelocity );
+        // New target? reset our "ready" flag and restart the timer (auto-aim calls this every loop)
+        if( shooterVelocity != shooterTargetVel ) {
+            shooterTargetVel   = shooterVelocity;
+            shooterMotorsReady = false;
+            shooterMotorsTime  = 0.0;
+            shooterMotorsTimer.reset();
+        }
     } // shooterMotorsSetVelocity
 
     /*--------------------------------------------------------------------------------------------*/
