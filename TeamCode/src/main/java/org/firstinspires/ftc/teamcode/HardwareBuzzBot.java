@@ -719,7 +719,7 @@ public class HardwareBuzzBot
 
         // Are we limited from achieving the desired turret angle?
         turretPrangeLimited = (Math.abs(targetAngleCounts - setAngleCounts) > 0.0001d);
-        return turretPrangeLimited;
+        return !turretPrangeLimited;
     } // setTurretAngleP
 
     /*--------------------------------------------------------------------------------------------*/
