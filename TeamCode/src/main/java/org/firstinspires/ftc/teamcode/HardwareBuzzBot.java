@@ -703,7 +703,8 @@ public class HardwareBuzzBot
     public boolean setTurretAngleP(double targetAngleDegrees )
     {
         // do we need to apply a manual offset to the auto-aim angle?
-        targetAngleDegrees += turretPanglelOffset;
+        // (wrap afterward, since the offset can push the angle past +/-180)
+        targetAngleDegrees = AngleWrapDegrees( targetAngleDegrees + turretPanglelOffset );
 
         // convert degrees into servo position setting centered around the init position.
         final double targetAngleCounts = (targetAngleDegrees * TURRET_CTS_PER_DEG) + TURRETP_SERVO_INIT;
