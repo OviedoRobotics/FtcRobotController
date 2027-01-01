@@ -839,6 +839,14 @@ public class HardwareBuzzBot
     } // AngleWrapDegrees
 
     /*--------------------------------------------------------------------------------------------*/
+    // Hive cells only open outward (away from midfield).  Are we on the open side of the cell at
+    // this X location?  (no shot is possible from the closed side)
+    public boolean isOutsideCell(double cellX) {
+        double robotX = robotGlobalXCoordinatePosition;
+        return (cellX > 0) ? (robotX > cellX) : (robotX < cellX);
+    } // isOutsideCell
+
+    /*--------------------------------------------------------------------------------------------*/
     private double calculateShootTargetX(Alliance alliance) {
         // Audience scoring zone (+X side, x > 0) vs Scoring Table scoring zone (-X side, x <= 0)
         return (robotGlobalXCoordinatePosition > 0) ? +18.0 : -18.0;

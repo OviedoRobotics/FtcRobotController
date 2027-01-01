@@ -30,7 +30,8 @@ public abstract class Teleop extends LinearOpMode {
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
     boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
-    double MIN_SHOOT_DISTANCE_INCHES = 40; // minimum distance [inches]required to shoot
+    double MIN_SHOOT_DISTANCE_INCHES = 33; // minimum distance [inches] required to shoot (closest tuned auto shot)
+    boolean targetAudienceCell = false;    // which hive cell to aim at (see updateTargetCell)
 
     boolean leftTriggerPressNow   = false;
     boolean leftTriggerPressLast  = false;
@@ -130,6 +131,9 @@ public abstract class Teleop extends LinearOpMode {
             // Pause briefly before looping
             idle();
         } // !isStarted
+
+        // Start with the closer hive cell (updateTargetCell changes it as we drive)
+        targetAudienceCell = (robot.robotGlobalXCoordinatePosition > 0);
 
         // run until the end of the match (driver presses STOP)
         while (opModeIsActive())
@@ -236,6 +240,7 @@ public abstract class Teleop extends LinearOpMode {
  //          telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
 
             telemetry.addData("autoAimEnabled", autoAimEnabled );
+            telemetry.addData("Target Cell", "%s", (targetAudienceCell)? "AUDIENCE":"SCORING TABLE" );
             telemetry.addData("CycleTime", "%.1f msec (%.1f Hz)", cycleTimeElapsed, cycleTimeHz);
             telemetry.update();
 
@@ -587,8 +592,25 @@ public abstract class Teleop extends LinearOpMode {
     } // processShooter
 
     /*---------------------------------------------------------------------------------*/
+    // Choose which of our two hive cells to aim at, based on which end of the field we're on.
+    // Each cell only opens outward (away from midfield) and we can't shoot from underneath the
+    // hive, so no shot is possible in the middle zone. Keep the current target through there, and
+    // switch once we're past the other cell and half the minimum shooting distance from it. That
+    // leaves time to turn the turret before we're in range, but avoids aiming from right next to
+    // the cell, where tiny position changes swing the angle wildly. The wide gap between the two
+    // switch points stops the turret flipping back and forth.
+    void updateTargetCell() {
+        double otherX  = (targetAudienceCell) ? TARGET_X_SCORING_TABLE : TARGET_X_AUDIENCE;
+        double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
+        if( robot.isOutsideCell(otherX) && (robot.getShootDistance(otherX, targetY) >= MIN_SHOOT_DISTANCE_INCHES / 2.0) ) {
+            targetAudienceCell = !targetAudienceCell;
+        }
+    } // updateTargetCell
+
+    /*---------------------------------------------------------------------------------*/
     void processTurretAutoAim() {
-        double targetX = (robot.robotGlobalXCoordinatePosition > 0) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
+        updateTargetCell();
+        double targetX = (targetAudienceCell) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
         double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
 
         // Do we want to use auto-aim? (so long as the button is held...)
