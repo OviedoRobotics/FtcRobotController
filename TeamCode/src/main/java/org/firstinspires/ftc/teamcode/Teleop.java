@@ -544,6 +544,7 @@ public abstract class Teleop extends LinearOpMode {
 
         // Do we have have a ball stuck in the shooter
         if( gamepad2.right_bumper ) {
+            shooterMotorsOn = false;  // so auto-aim and the injector logic don't fight the reversal
             robot.intakeMotor.setPower( robot.INTAKE_REV_REJECT );
             robot.transportMotor.setPower( robot.TRANSPORT_REV );
             robot.injectorMotorP(-1.0);
