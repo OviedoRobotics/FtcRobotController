@@ -15,10 +15,9 @@ public abstract class Teleop extends LinearOpMode {
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
-    public static final double DEFAULT_SHOOTER_POWER    = 0.71;
     public static final double DEFAULT_SHOOTER_VELOCITY = 1370.0;
-    double  shooterPower    = DEFAULT_SHOOTER_POWER;   // shooting default. scale for location.
     double  shooterVelocity = DEFAULT_SHOOTER_VELOCITY; // shooting default. scale for location.
+    double  autoAimVelocityTrim = 0.0;  // driver bumper adjustment while auto-aim is enabled
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
 
@@ -239,6 +238,7 @@ public abstract class Teleop extends LinearOpMode {
                                 robot.turretNservoSet, robot.turretNservoCur, robot.turretNservoAng );
  //          telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
 
+            telemetry.addData("Auto-aim", "%.1f in  %.1f deg", odoShootDistance, odoShootAngleDeg );
             telemetry.addData("autoAimEnabled", autoAimEnabled );
             telemetry.addData("Target Cell", "%s", (targetAudienceCell)? "AUDIENCE":"SCORING TABLE" );
             telemetry.addData("CycleTime", "%.1f msec (%.1f Hz)", cycleTimeElapsed, cycleTimeHz);
@@ -576,16 +576,21 @@ public abstract class Teleop extends LinearOpMode {
             }
         }
         // give driver a way to tweak shooter power
+        double velocityChange = 0.0;
         if( gamepad1.rightBumperWasPressed() ) {
-            shooterVelocity += 10.0;
-            if (shooterMotorsOn) {
-                robot.shooterMotorsSetVelocity(shooterVelocity);
-            }
+            velocityChange = 10.0;
         }
         else if( gamepad1.leftBumperWasPressed() ) {
-            shooterVelocity -= 10.0;
-            if (shooterMotorsOn) {
-                robot.shooterMotorsSetVelocity(shooterVelocity);
+            velocityChange = -10.0;
+        }
+        if( velocityChange != 0.0 ) {
+            if( autoAimEnabled ) {
+                autoAimVelocityTrim += velocityChange;  // applied in processTurretAutoAim()
+            } else {
+                shooterVelocity += velocityChange;
+                if (shooterMotorsOn) {
+                    robot.shooterMotorsSetVelocity(shooterVelocity);
+                }
             }
         }
         
@@ -620,9 +625,10 @@ public abstract class Teleop extends LinearOpMode {
             odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
             // set the turret angle and shooter power
             isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
-            shooterPower = robot.computeShooterPower(odoShootDistance);
             if(shooterMotorsOn) {
-                robot.shooterMotorsSetPower(shooterPower);
+                // No shot is possible from the closed side of the cell, so don't chase the distance there
+                double shootDistance = robot.isOutsideCell(targetX)? odoShootDistance : robot.SHOT_MIN_DISTANCE;
+                robot.shooterMotorsSetVelocity( robot.computeShootVelocity(shootDistance) + autoAimVelocityTrim );
             }
         } // autoAimEnabled
         else {
@@ -634,11 +640,11 @@ public abstract class Teleop extends LinearOpMode {
 
         if (gamepad1.crossWasPressed() ) {
             if (autoAimEnabled) {
-                // reset turret to the center (0 deg) and reset shooter power/velocity to this year's defaults
+                // reset turret to the center (0 deg) and reset shooter velocity to this year's default
                 autoAimEnabled = false;
                 robot.turretPanglelOffset = 0.0;
                 robot.setTurretAngleP(0.0);
-                shooterPower = DEFAULT_SHOOTER_POWER;
+                autoAimVelocityTrim = 0.0;
                 shooterVelocity = DEFAULT_SHOOTER_VELOCITY;
                 if (shooterMotorsOn) {
                     robot.shooterMotorsSetVelocity(shooterVelocity);

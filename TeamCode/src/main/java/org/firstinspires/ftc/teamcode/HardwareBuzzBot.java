@@ -799,15 +799,29 @@ public class HardwareBuzzBot
     } // getShootDistance
 
     /*--------------------------------------------------------------------------------------------*/
-    // Convert distance from goal (inches) into a power setting for our shooter motors.
-    // Four our shooter and field layout, the value should be between 0.45 and 0.59
-    public double computeShooterPower(double x) {
-        // power = 0.051 + (-2.53E-03)x + 3.9E-05x^2 + -1.21E-07x^3
-        double shooterPower = 0.51 + -2.53E-3 * x + 3.9E-5 * Math.pow(x,2) + -1.21E-7 * Math.pow(x,3);
-        shooterPower = Math.max(shooterPower, 0.45); // We should never be below 0.45
-        shooterPower = Math.min(shooterPower, 0.60); // We should never exceed 0.60
-        return shooterPower;
-    } // computeShooterPower
+    // Convert distance from goal (inches) into a velocity [ticks/sec] for our shooter motors.
+    //
+    // ESTIMATE ONLY!  Anchored to our tuned autonomous shots (1390 at both ~34" and ~41"); all
+    // other distances are extrapolated.  TODO: replace with a curve fit of measured shots.
+    //
+    // For a fixed launch angle A and goal height H above the shooter (ignoring air drag):
+    //    v^2 = g*d^2 / (2*cos(A)^2 * (d*tan(A) - H))
+    // Needing the same v at distances d1 and d2 means tan(A)/H = (d1+d2)/(d1*d2) = K, so
+    //    v^2 is proportional to d^2 / (K*d - 1)      (A and H don't need to be known)
+    private static final double SHOT_CAL_D1       = 34.0;    // inches
+    private static final double SHOT_CAL_D2       = 41.0;    // inches
+    private static final double SHOT_CAL_VELOCITY = 1390.0;  // ticks/sec (at both distances)
+    public  static final double SHOT_MIN_DISTANCE = 33.0;    // inches (the curve blows up close in)
+    private static final double SHOT_MAX_DISTANCE = 90.0;    // inches
+
+    public double computeShootVelocity(double distance) {
+        double K = (SHOT_CAL_D1 + SHOT_CAL_D2) / (SHOT_CAL_D1 * SHOT_CAL_D2);
+        double d = Math.min( Math.max(distance, SHOT_MIN_DISTANCE), SHOT_MAX_DISTANCE );
+        double shape    = (d * d) / (K * d - 1.0);
+        double shapeCal = (SHOT_CAL_D2 * SHOT_CAL_D2) / (K * SHOT_CAL_D2 - 1.0);
+        double velocity = SHOT_CAL_VELOCITY * Math.sqrt( shape / shapeCal );
+        return Math.round( velocity / 10.0 ) * 10.0;  // so odometry jitter doesn't keep changing it
+    } // computeShootVelocity
 
     // Compute the expected shooter motor velocity [ticks/sec] for the specified power setting
     private double computeShooterVelocity(double shooterMotorsSet) {
