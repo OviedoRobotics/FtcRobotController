@@ -119,10 +119,10 @@ public class AutonomousRed1st extends AutonomousBase {
 
         // perform a 1.5 sec timed-drive to ensure we fully engage the flower up to the wall
         // and to give collector time to intake
-        timeDriveStraight( DRIVE_SPEED_10, 2000 );
-        timeDriveStraight( -DRIVE_SPEED_10, 1000 );
-        timeDriveStraight( DRIVE_SPEED_10, 1000 );
-        timeDriveStraight( -DRIVE_SPEED_10, 1000 );
+        timeDriveStraight( DRIVE_SPEED_10, 1250 );
+        timeDriveStraight( -DRIVE_SPEED_10, 750 );
+        timeDriveStraight( DRIVE_SPEED_10, 750 );
+        timeDriveStraight( -DRIVE_SPEED_10, 750 );
 
         // slowly back away from the flower and turn toward rear wall
         driveToPosition(24.27, -50.0, -90.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_THRU);
@@ -137,9 +137,7 @@ public class AutonomousRed1st extends AutonomousBase {
         robot.setTurretAngleP(targetAngleDegrees2);
 
         // navigate to shooting position
-        driveToPosition(-47.56, -27.02, -180.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_TO);
-
-        sleep( 30000 );
+        driveToPosition(-49.0, -27.0, -180.0, DRIVE_SPEED_30, TURN_SPEED_20, DRIVE_TO);
 
         // Shoot the 4 side flower pollen
         robot.injectorMotorP( 0.4 );
@@ -150,6 +148,11 @@ public class AutonomousRed1st extends AutonomousBase {
         robot.setTurretAngleP(0.0);
 
         // TODO: collect/shoot from rear flower...
+
+        // raise flower bar for parking
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_DOWN);
+
+sleep(30000);
 
         // Drive to parking area via waypoint so we can strafe into position safely
         driveToPosition(52.2, -17.1, 180.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);

@@ -155,7 +155,7 @@ public class HardwareBuzzBot
     public    Boolean   flowerServoUp = false;
 
     public final static double FLOWER_SERVO_BAR_INIT = 0.56;
-    public final static double FLOWER_SERVO_BAR_UP = 0.97;
+    public final static double FLOWER_SERVO_BAR_UP = 0.98;
     public final static double FLOWER_SERVO_BAR_DOWN = 0.56;
 
     public    double      shooterMotorsSet   = 0.0;
