@@ -206,8 +206,8 @@ public abstract class Teleop extends LinearOpMode {
             // do we need to reset our field position? (last resort)
             if( gamepad1.shareWasPressed() ) {
                 autoAimEnabled = false;  // don't rotate turret in the corner!!
+                robot.turretPanglelOffset = 0.0;  // clear first, since setTurretAngleP() applies it
                 robot.setTurretAngleP(0.0);
-                robot.turretPanglelOffset = 0.0;
                 if( blueAlliance ) {
                     robot.resetGlobalCoordinatePosition( 64.20, 62.85, 180.00 );
                 } else {
