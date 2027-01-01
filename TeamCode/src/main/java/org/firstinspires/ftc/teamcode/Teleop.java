@@ -95,13 +95,11 @@ public abstract class Teleop extends LinearOpMode {
                 
         // Initialize robot hardware (not autonomous mode)
         robot.init(hardwareMap,false);
-//        robot.limelightStart();
-//      llodo = new LimelightFusedPinpointOdometry(robot.limelight, robot.odom, telemetry, 0.0);
+        // Limelight stays OFF in teleop (unreliable when other robots block it).
+        // Stop it here in case autonomous ended without doing so.
+        robot.limelightStop();
         // Establish whether this is the RED or BLUE alliance
         setAllianceSpecificBehavior();
-        // limelight pipelines 6 & 7 filter for the BLUE and RED goal apriltags
-//      robot.limelightPipelineSwitch( (blueAlliance)? 6:7 );
-//        robot.limelightPipelineSwitch( 5 ); // use optimized Limelight exposure/gain settings
 
         // Initialize driver centric angle based on the alliance color
         driverMode  = DRIVER_MODE_DRV_CENTRIC;
