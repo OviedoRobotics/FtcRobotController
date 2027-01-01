@@ -32,6 +32,12 @@ public abstract class Teleop extends LinearOpMode {
     public static final double TARGET_Y_RED           = -12.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
+
+    // Correct the auto-aim angle for robot motion? Leave OFF until stationary shots are accurate.
+    // The correction is always shown in telemetry ("Motion lead") so it can be checked first.
+    public static final boolean AUTO_AIM_LEAD_ENABLED = false;
+    double  odoShootLeadDeg = 0.0;
+
     boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
     double MIN_SHOOT_DISTANCE_INCHES = 33; // minimum distance [inches] required to shoot (closest tuned auto shot)
     boolean targetAudienceCell = false;    // which hive cell to aim at (see updateTargetCell)
@@ -231,6 +237,7 @@ public abstract class Teleop extends LinearOpMode {
                     robot.robotGlobalXCoordinatePosition, robot.robotGlobalYCoordinatePosition, robot.robotOrientationDegrees );
             telemetry.addData(" "," %.2f in/sec %.2f in/sec %.2f deg/sec",
                     robot.robotGlobalXvelocity, robot.robotGlobalYvelocity, robot.robotAngleVelocity );
+            telemetry.addData("Motion lead", "%.1f deg (%s)", odoShootLeadDeg, (AUTO_AIM_LEAD_ENABLED)? "ON":"off" );
 
             telemetry.addLine("POLLEN TURRET");
             telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",
@@ -622,12 +629,16 @@ public abstract class Teleop extends LinearOpMode {
         double targetX = (targetAudienceCell) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
         double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
 
+        // Compute the correction for robot motion (always, for telemetry)
+        odoShootLeadDeg = robot.getShootLeadDeg(targetX, targetY);
+
         // Do we want to use auto-aim? (so long as the button is held...)
         if( autoAimEnabled ) {
             // now that we have the latest coordinate update, compute the auto-aim parameters
             odoShootDistance = robot.getShootDistance(targetX, targetY);
             odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY) + AUTO_AIM_ANGLE_BIAS_DEG;
             // set the turret angle and shooter power
+            if( AUTO_AIM_LEAD_ENABLED ) odoShootAngleDeg += odoShootLeadDeg;
             isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
             if(shooterMotorsOn) {
                 // No shot is possible from the closed side of the cell, so don't chase the distance there

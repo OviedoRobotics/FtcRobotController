@@ -842,6 +842,33 @@ public class HardwareBuzzBot
     } // getShootAngleDeg
 
     /*--------------------------------------------------------------------------------------------*/
+    // Extra turret angle [degrees] needed because the robot is moving (add to getShootAngleDeg).
+    //  - LAG:   the robot keeps moving/turning while the turret catches up, so aim from where
+    //           the robot will be, not where it is.
+    //  - DRIFT: the ball keeps the robot's velocity in flight, so aim at a "virtual target"
+    //           shifted the opposite way by velocity x flight time (see getFlightTime).
+    // NOTE: assumes the Pinpoint X/Y velocities are FIELD-relative (not forward/strafe).
+    private static final double LEAD_LAG_SECONDS      = 0.15;  // TODO: tune (spin slowly in place)
+    private static final double LEAD_MIN_SPEED        = 2.0;   // in/sec;  ignore sensor noise when parked
+    private static final double LEAD_MIN_ANGULAR_RATE = 3.0;   // deg/sec; ignore sensor noise when parked
+    private static final double LEAD_MAX_DEG          = 20.0;  // limit in case of bad velocity data
+
+    public double getShootLeadDeg(double targetX, double targetY) {
+        if( !isOutsideCell(targetX) ) return 0.0;  // no shot possible from here
+        double velX = robotGlobalXvelocity;
+        double velY = robotGlobalYvelocity;
+        double turnRate = robotAngleVelocity;
+        if( Math.hypot(velX, velY) < LEAD_MIN_SPEED ) { velX = 0.0;  velY = 0.0; }
+        if( Math.abs(turnRate) < LEAD_MIN_ANGULAR_RATE ) { turnRate = 0.0; }
+        // Lag and drift both shift the target relative to the robot by velocity x time
+        double leadSeconds = LEAD_LAG_SECONDS + getFlightTime( getShootDistance(targetX, targetY) );
+        double movingAngle = getShootAngleDeg( targetX - velX * leadSeconds, targetY - velY * leadSeconds );
+        double leadDeg = AngleWrapDegrees( movingAngle - getShootAngleDeg(targetX, targetY) )
+                       - turnRate * LEAD_LAG_SECONDS;
+        return Math.max( -LEAD_MAX_DEG, Math.min(LEAD_MAX_DEG, leadDeg) );
+    } // getShootLeadDeg
+
+    /*--------------------------------------------------------------------------------------------*/
     public double AngleWrapDegrees(double angleDegrees) {
         while (angleDegrees < -180.0) {
             angleDegrees += 360.0;
