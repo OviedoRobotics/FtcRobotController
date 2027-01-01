@@ -628,6 +628,7 @@ public abstract class Teleop extends LinearOpMode {
         }
 
         // Does the driver want a manual adjustment of the auto-aim angle?
+        double baseAngleDegrees = (autoAimEnabled)? odoShootAngleDeg : targetAngleDegrees;
         leftTriggerPressLast  = leftTriggerPressNow;
         leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
         rightTriggerPressLast = rightTriggerPressNow;
@@ -636,11 +637,11 @@ public abstract class Teleop extends LinearOpMode {
         if( leftTriggerPressNow && !leftTriggerPressLast  ) {
             robot.turretPanglelOffset += 3.0; // degrees
             if( robot.turretPanglelOffset > 15.0 ) robot.turretPanglelOffset = 15.0;
-            robot.setTurretAngleP(targetAngleDegrees);
+            robot.setTurretAngleP(baseAngleDegrees);
         } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
             robot.turretPanglelOffset -= 3.0; // degrees
             if( robot.turretPanglelOffset < -15.0 ) robot.turretPanglelOffset = -15.0;
-            robot.setTurretAngleP(targetAngleDegrees);
+            robot.setTurretAngleP(baseAngleDegrees);
         }
     } // processTurretAutoAim
 
