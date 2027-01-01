@@ -21,6 +21,10 @@ public abstract class Teleop extends LinearOpMode {
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
 
+    // Auto-aim angle correction [degrees]. The tuned autonomous shots are all 5-8 deg more negative
+    // than the computed angle to the target. TODO: refine on the field
+    public static final double AUTO_AIM_ANGLE_BIAS_DEG = -6.0;
+
     // Shooting target coordinates [inches] (easily configurable here)
     public static final double TARGET_X_AUDIENCE      =  18.0;
     public static final double TARGET_X_SCORING_TABLE = -18.0;
@@ -622,7 +626,7 @@ public abstract class Teleop extends LinearOpMode {
         if( autoAimEnabled ) {
             // now that we have the latest coordinate update, compute the auto-aim parameters
             odoShootDistance = robot.getShootDistance(targetX, targetY);
-            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY) + AUTO_AIM_ANGLE_BIAS_DEG;
             // set the turret angle and shooter power
             isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
             if(shooterMotorsOn) {
@@ -634,7 +638,7 @@ public abstract class Teleop extends LinearOpMode {
         else {
             // We're not going to use it to auto-aim, but still compute it for telemetry
             odoShootDistance = robot.getShootDistance(targetX, targetY);
-            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY) + AUTO_AIM_ANGLE_BIAS_DEG;
         }
         // Has something gone wrong and we want to reset to manual straight-on mode?
 
