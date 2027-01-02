@@ -15,12 +15,15 @@ public abstract class Teleop extends LinearOpMode {
     boolean backwardDriveControl = false; // drive controls backward (other end of robot becomes "FRONT")
     boolean controlMultSegLinear = true;
 
-    public static final double DEFAULT_SHOOTER_POWER    = 0.71;
     public static final double DEFAULT_SHOOTER_VELOCITY = 1370.0;
-    double  shooterPower    = DEFAULT_SHOOTER_POWER;   // shooting default. scale for location.
     double  shooterVelocity = DEFAULT_SHOOTER_VELOCITY; // shooting default. scale for location.
+    double  autoAimVelocityTrim = 0.0;  // driver bumper adjustment while auto-aim is enabled
     double  odoShootDistance = 0.0;
     double  odoShootAngleDeg = 0.0;
+
+    // Auto-aim angle correction [degrees]. The tuned autonomous shots are all 5-8 deg more negative
+    // than the computed angle to the target. TODO: refine on the field
+    public static final double AUTO_AIM_ANGLE_BIAS_DEG = -6.0;
 
     // Shooting target coordinates [inches] (easily configurable here)
     public static final double TARGET_X_AUDIENCE      =  18.0;
@@ -29,8 +32,15 @@ public abstract class Teleop extends LinearOpMode {
     public static final double TARGET_Y_RED           = -12.0;
     boolean isAutoShooterAngleGood = false; // false if the robot facing too far away from the target
     boolean isAutoShooterSpeedGood = false; // is shooter motor up to target speed
+
+    // Correct the auto-aim angle for robot motion? Leave OFF until stationary shots are accurate.
+    // The correction is always shown in telemetry ("Motion lead") so it can be checked first.
+    public static final boolean AUTO_AIM_LEAD_ENABLED = false;
+    double  odoShootLeadDeg = 0.0;
+
     boolean autoAimEnabled         = false; // wait until we move to avoid early PLAY button movement penalty
-    double MIN_SHOOT_DISTANCE_INCHES = 40; // minimum distance [inches]required to shoot
+    double MIN_SHOOT_DISTANCE_INCHES = 33; // minimum distance [inches] required to shoot (closest tuned auto shot)
+    boolean targetAudienceCell = false;    // which hive cell to aim at (see updateTargetCell)
 
     boolean leftTriggerPressNow   = false;
     boolean leftTriggerPressLast  = false;
@@ -95,13 +105,11 @@ public abstract class Teleop extends LinearOpMode {
                 
         // Initialize robot hardware (not autonomous mode)
         robot.init(hardwareMap,false);
-//        robot.limelightStart();
-//      llodo = new LimelightFusedPinpointOdometry(robot.limelight, robot.odom, telemetry, 0.0);
+        // Limelight stays OFF in teleop (unreliable when other robots block it).
+        // Stop it here in case autonomous ended without doing so.
+        robot.limelightStop();
         // Establish whether this is the RED or BLUE alliance
         setAllianceSpecificBehavior();
-        // limelight pipelines 6 & 7 filter for the BLUE and RED goal apriltags
-//      robot.limelightPipelineSwitch( (blueAlliance)? 6:7 );
-//        robot.limelightPipelineSwitch( 5 ); // use optimized Limelight exposure/gain settings
 
         // Initialize driver centric angle based on the alliance color
         driverMode  = DRIVER_MODE_DRV_CENTRIC;
@@ -132,6 +140,9 @@ public abstract class Teleop extends LinearOpMode {
             // Pause briefly before looping
             idle();
         } // !isStarted
+
+        // Start with the closer hive cell (updateTargetCell changes it as we drive)
+        targetAudienceCell = (robot.robotGlobalXCoordinatePosition > 0);
 
         // run until the end of the match (driver presses STOP)
         while (opModeIsActive())
@@ -206,8 +217,8 @@ public abstract class Teleop extends LinearOpMode {
             // do we need to reset our field position? (last resort)
             if( gamepad1.shareWasPressed() ) {
                 autoAimEnabled = false;  // don't rotate turret in the corner!!
+                robot.turretPanglelOffset = 0.0;  // clear first, since setTurretAngleP() applies it
                 robot.setTurretAngleP(0.0);
-                robot.turretPanglelOffset = 0.0;
                 if( blueAlliance ) {
                     robot.resetGlobalCoordinatePosition( 64.20, 62.85, 180.00 );
                 } else {
@@ -226,18 +237,21 @@ public abstract class Teleop extends LinearOpMode {
                     robot.robotGlobalXCoordinatePosition, robot.robotGlobalYCoordinatePosition, robot.robotOrientationDegrees );
             telemetry.addData(" "," %.2f in/sec %.2f in/sec %.2f deg/sec",
                     robot.robotGlobalXvelocity, robot.robotGlobalYvelocity, robot.robotAngleVelocity );
+            telemetry.addData("Motion lead", "%.1f deg (%s)", odoShootLeadDeg, (AUTO_AIM_LEAD_ENABLED)? "ON":"off" );
 
             telemetry.addLine("POLLEN TURRET");
             telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",
                                 robot.turretPservoSet, robot.turretPservoCur, robot.turretPservoAng );
-            telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
+            telemetry.addData(" Flywheel Set/Cur", "%.0f  %.0f ticks/sec", robot.shooterTargetVel, robot.shooterMotorPVel );
 
             telemetry.addLine("NECTAR TURRET");
             telemetry.addData(" Set/Cur/Angle", "%.3f  %.3f  %.3f deg",
                                 robot.turretNservoSet, robot.turretNservoCur, robot.turretNservoAng );
  //          telemetry.addData(" Flywheel Speed", "%.1f deg", shooterVelocity );
 
+            telemetry.addData("Auto-aim", "%.1f in  %.1f deg", odoShootDistance, odoShootAngleDeg );
             telemetry.addData("autoAimEnabled", autoAimEnabled );
+            telemetry.addData("Target Cell", "%s", (targetAudienceCell)? "AUDIENCE":"SCORING TABLE" );
             telemetry.addData("CycleTime", "%.1f msec (%.1f Hz)", cycleTimeElapsed, cycleTimeHz);
             telemetry.update();
 
@@ -544,6 +558,7 @@ public abstract class Teleop extends LinearOpMode {
 
         // Do we have have a ball stuck in the shooter
         if( gamepad2.right_bumper ) {
+            shooterMotorsOn = false;  // so auto-aim and the injector logic don't fight the reversal
             robot.intakeMotor.setPower( robot.INTAKE_REV_REJECT );
             robot.transportMotor.setPower( robot.TRANSPORT_REV );
             robot.injectorMotorP(-1.0);
@@ -572,52 +587,79 @@ public abstract class Teleop extends LinearOpMode {
             }
         }
         // give driver a way to tweak shooter power
+        double velocityChange = 0.0;
         if( gamepad1.rightBumperWasPressed() ) {
-            shooterVelocity += 10.0;
-            if (shooterMotorsOn) {
-                robot.shooterMotorsSetVelocity(shooterVelocity);
-            }
+            velocityChange = 10.0;
         }
         else if( gamepad1.leftBumperWasPressed() ) {
-            shooterVelocity -= 10.0;
-            if (shooterMotorsOn) {
-                robot.shooterMotorsSetVelocity(shooterVelocity);
+            velocityChange = -10.0;
+        }
+        if( velocityChange != 0.0 ) {
+            if( autoAimEnabled ) {
+                autoAimVelocityTrim += velocityChange;  // applied in processTurretAutoAim()
+            } else {
+                shooterVelocity += velocityChange;
+                if (shooterMotorsOn) {
+                    robot.shooterMotorsSetVelocity(shooterVelocity);
+                }
             }
         }
         
     } // processShooter
 
     /*---------------------------------------------------------------------------------*/
-    void processTurretAutoAim() {
-        double targetX = (robot.robotGlobalXCoordinatePosition > 0) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
+    // Choose which of our two hive cells to aim at, based on which end of the field we're on.
+    // Each cell only opens outward (away from midfield) and we can't shoot from underneath the
+    // hive, so no shot is possible in the middle zone. Keep the current target through there, and
+    // switch once we're past the other cell and half the minimum shooting distance from it. That
+    // leaves time to turn the turret before we're in range, but avoids aiming from right next to
+    // the cell, where tiny position changes swing the angle wildly. The wide gap between the two
+    // switch points stops the turret flipping back and forth.
+    void updateTargetCell() {
+        double otherX  = (targetAudienceCell) ? TARGET_X_SCORING_TABLE : TARGET_X_AUDIENCE;
         double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
+        if( robot.isOutsideCell(otherX) && (robot.getShootDistance(otherX, targetY) >= MIN_SHOOT_DISTANCE_INCHES / 2.0) ) {
+            targetAudienceCell = !targetAudienceCell;
+        }
+    } // updateTargetCell
+
+    /*---------------------------------------------------------------------------------*/
+    void processTurretAutoAim() {
+        updateTargetCell();
+        double targetX = (targetAudienceCell) ? TARGET_X_AUDIENCE : TARGET_X_SCORING_TABLE;
+        double targetY = blueAlliance ? TARGET_Y_BLUE : TARGET_Y_RED;
+
+        // Compute the correction for robot motion (always, for telemetry)
+        odoShootLeadDeg = robot.getShootLeadDeg(targetX, targetY);
 
         // Do we want to use auto-aim? (so long as the button is held...)
         if( autoAimEnabled ) {
             // now that we have the latest coordinate update, compute the auto-aim parameters
             odoShootDistance = robot.getShootDistance(targetX, targetY);
-            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY) + AUTO_AIM_ANGLE_BIAS_DEG;
             // set the turret angle and shooter power
+            if( AUTO_AIM_LEAD_ENABLED ) odoShootAngleDeg += odoShootLeadDeg;
             isAutoShooterAngleGood = robot.setTurretAngleP(odoShootAngleDeg);
-            shooterPower = robot.computeShooterPower(odoShootDistance);
             if(shooterMotorsOn) {
-                robot.shooterMotorsSetPower(shooterPower);
+                // No shot is possible from the closed side of the cell, so don't chase the distance there
+                double shootDistance = robot.isOutsideCell(targetX)? odoShootDistance : robot.SHOT_MIN_DISTANCE;
+                robot.shooterMotorsSetVelocity( robot.computeShootVelocity(shootDistance) + autoAimVelocityTrim );
             }
         } // autoAimEnabled
         else {
             // We're not going to use it to auto-aim, but still compute it for telemetry
             odoShootDistance = robot.getShootDistance(targetX, targetY);
-            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY);
+            odoShootAngleDeg = robot.getShootAngleDeg(targetX, targetY) + AUTO_AIM_ANGLE_BIAS_DEG;
         }
         // Has something gone wrong and we want to reset to manual straight-on mode?
 
         if (gamepad1.crossWasPressed() ) {
             if (autoAimEnabled) {
-                // reset turret to the center (0 deg) and reset shooter power/velocity to this year's defaults
+                // reset turret to the center (0 deg) and reset shooter velocity to this year's default
                 autoAimEnabled = false;
                 robot.turretPanglelOffset = 0.0;
                 robot.setTurretAngleP(0.0);
-                shooterPower = DEFAULT_SHOOTER_POWER;
+                autoAimVelocityTrim = 0.0;
                 shooterVelocity = DEFAULT_SHOOTER_VELOCITY;
                 if (shooterMotorsOn) {
                     robot.shooterMotorsSetVelocity(shooterVelocity);
@@ -628,6 +670,7 @@ public abstract class Teleop extends LinearOpMode {
         }
 
         // Does the driver want a manual adjustment of the auto-aim angle?
+        double baseAngleDegrees = (autoAimEnabled)? odoShootAngleDeg : targetAngleDegrees;
         leftTriggerPressLast  = leftTriggerPressNow;
         leftTriggerPressNow   = (gamepad1.left_trigger > 0.25);
         rightTriggerPressLast = rightTriggerPressNow;
@@ -636,11 +679,11 @@ public abstract class Teleop extends LinearOpMode {
         if( leftTriggerPressNow && !leftTriggerPressLast  ) {
             robot.turretPanglelOffset += 3.0; // degrees
             if( robot.turretPanglelOffset > 15.0 ) robot.turretPanglelOffset = 15.0;
-            robot.setTurretAngleP(targetAngleDegrees);
+            robot.setTurretAngleP(baseAngleDegrees);
         } else if( rightTriggerPressNow && !rightTriggerPressLast ) {
             robot.turretPanglelOffset -= 3.0; // degrees
             if( robot.turretPanglelOffset < -15.0 ) robot.turretPanglelOffset = -15.0;
-            robot.setTurretAngleP(targetAngleDegrees);
+            robot.setTurretAngleP(baseAngleDegrees);
         }
     } // processTurretAutoAim
 

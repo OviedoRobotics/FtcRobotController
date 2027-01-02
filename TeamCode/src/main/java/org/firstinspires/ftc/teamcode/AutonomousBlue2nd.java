@@ -59,6 +59,15 @@ public class AutonomousBlue2nd extends AutonomousBase {
     /*   4 Score collected balls                                                                  */
     /*--------------------------------------------------------------------------------------------*/
     private void mainAutonomous() {
+        // TODO: VERIFY ON FIELD that this angle scores in OUR hive. From the shooting position below,
+        // -14 deg points at about (-18,-12), but Teleop and our "1st" autonomous have our hive at Y=+12
+        // (see TARGET_Y_xxx). They can't both be right:
+        // - -14 fits a cell at (-18,-12) well (computed -8, and our other tuned shots are also 5-8 deg
+        //   more negative than computed). If it scores in our hive, recheck the Teleop targets and
+        //   the "1st" autonomous.
+        // - If our hive is at Y=+12, the only cell open to this side is (-18,+12), which needs about
+        //   +18 deg (computed +24, less the same 6 deg).
+        // Also confirm that blueAudienceUp (below) is the cell we're shooting at from here.
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
         double shooterVelocity = 1390.0;     // shoot 2nd pollen turret velocity
 

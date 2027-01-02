@@ -523,6 +523,13 @@ public class HardwareBuzzBot
     public void shooterMotorsSetVelocity( double shooterVelocity )
     {
         shooterMotorP.setVelocity( shooterVelocity );
+        // New target? reset our "ready" flag and restart the timer (auto-aim calls this every loop)
+        if( shooterVelocity != shooterTargetVel ) {
+            shooterTargetVel   = shooterVelocity;
+            shooterMotorsReady = false;
+            shooterMotorsTime  = 0.0;
+            shooterMotorsTimer.reset();
+        }
     } // shooterMotorsSetVelocity
 
     /*--------------------------------------------------------------------------------------------*/
@@ -703,7 +710,8 @@ public class HardwareBuzzBot
     public boolean setTurretAngleP(double targetAngleDegrees )
     {
         // do we need to apply a manual offset to the auto-aim angle?
-        targetAngleDegrees += turretPanglelOffset;
+        // (wrap afterward, since the offset can push the angle past +/-180)
+        targetAngleDegrees = AngleWrapDegrees( targetAngleDegrees + turretPanglelOffset );
 
         // convert degrees into servo position setting centered around the init position.
         final double targetAngleCounts = (targetAngleDegrees * TURRET_CTS_PER_DEG) + TURRETP_SERVO_INIT;
@@ -719,7 +727,7 @@ public class HardwareBuzzBot
 
         // Are we limited from achieving the desired turret angle?
         turretPrangeLimited = (Math.abs(targetAngleCounts - setAngleCounts) > 0.0001d);
-        return turretPrangeLimited;
+        return !turretPrangeLimited;
     } // setTurretAngleP
 
     /*--------------------------------------------------------------------------------------------*/
@@ -791,15 +799,29 @@ public class HardwareBuzzBot
     } // getShootDistance
 
     /*--------------------------------------------------------------------------------------------*/
-    // Convert distance from goal (inches) into a power setting for our shooter motors.
-    // Four our shooter and field layout, the value should be between 0.45 and 0.59
-    public double computeShooterPower(double x) {
-        // power = 0.051 + (-2.53E-03)x + 3.9E-05x^2 + -1.21E-07x^3
-        double shooterPower = 0.51 + -2.53E-3 * x + 3.9E-5 * Math.pow(x,2) + -1.21E-7 * Math.pow(x,3);
-        shooterPower = Math.max(shooterPower, 0.45); // We should never be below 0.45
-        shooterPower = Math.min(shooterPower, 0.60); // We should never exceed 0.60
-        return shooterPower;
-    } // computeShooterPower
+    // Convert distance from goal (inches) into a velocity [ticks/sec] for our shooter motors.
+    //
+    // ESTIMATE ONLY!  Anchored to our tuned autonomous shots (1390 at both ~34" and ~41"); all
+    // other distances are extrapolated.  TODO: replace with a curve fit of measured shots.
+    //
+    // For a fixed launch angle A and goal height H above the shooter (ignoring air drag):
+    //    v^2 = g*d^2 / (2*cos(A)^2 * (d*tan(A) - H))
+    // Needing the same v at distances d1 and d2 means tan(A)/H = (d1+d2)/(d1*d2) = K, so
+    //    v^2 is proportional to d^2 / (K*d - 1)      (A and H don't need to be known)
+    private static final double SHOT_CAL_D1       = 34.0;    // inches
+    private static final double SHOT_CAL_D2       = 41.0;    // inches
+    private static final double SHOT_CAL_VELOCITY = 1390.0;  // ticks/sec (at both distances)
+    public  static final double SHOT_MIN_DISTANCE = 33.0;    // inches (the curve blows up close in)
+    private static final double SHOT_MAX_DISTANCE = 90.0;    // inches
+
+    public double computeShootVelocity(double distance) {
+        double K = (SHOT_CAL_D1 + SHOT_CAL_D2) / (SHOT_CAL_D1 * SHOT_CAL_D2);
+        double d = Math.min( Math.max(distance, SHOT_MIN_DISTANCE), SHOT_MAX_DISTANCE );
+        double shape    = (d * d) / (K * d - 1.0);
+        double shapeCal = (SHOT_CAL_D2 * SHOT_CAL_D2) / (K * SHOT_CAL_D2 - 1.0);
+        double velocity = SHOT_CAL_VELOCITY * Math.sqrt( shape / shapeCal );
+        return Math.round( velocity / 10.0 ) * 10.0;  // so odometry jitter doesn't keep changing it
+    } // computeShootVelocity
 
     // Compute the expected shooter motor velocity [ticks/sec] for the specified power setting
     private double computeShooterVelocity(double shooterMotorsSet) {
@@ -820,6 +842,33 @@ public class HardwareBuzzBot
     } // getShootAngleDeg
 
     /*--------------------------------------------------------------------------------------------*/
+    // Extra turret angle [degrees] needed because the robot is moving (add to getShootAngleDeg).
+    //  - LAG:   the robot keeps moving/turning while the turret catches up, so aim from where
+    //           the robot will be, not where it is.
+    //  - DRIFT: the ball keeps the robot's velocity in flight, so aim at a "virtual target"
+    //           shifted the opposite way by velocity x flight time (see getFlightTime).
+    // NOTE: assumes the Pinpoint X/Y velocities are FIELD-relative (not forward/strafe).
+    private static final double LEAD_LAG_SECONDS      = 0.15;  // TODO: tune (spin slowly in place)
+    private static final double LEAD_MIN_SPEED        = 2.0;   // in/sec;  ignore sensor noise when parked
+    private static final double LEAD_MIN_ANGULAR_RATE = 3.0;   // deg/sec; ignore sensor noise when parked
+    private static final double LEAD_MAX_DEG          = 20.0;  // limit in case of bad velocity data
+
+    public double getShootLeadDeg(double targetX, double targetY) {
+        if( !isOutsideCell(targetX) ) return 0.0;  // no shot possible from here
+        double velX = robotGlobalXvelocity;
+        double velY = robotGlobalYvelocity;
+        double turnRate = robotAngleVelocity;
+        if( Math.hypot(velX, velY) < LEAD_MIN_SPEED ) { velX = 0.0;  velY = 0.0; }
+        if( Math.abs(turnRate) < LEAD_MIN_ANGULAR_RATE ) { turnRate = 0.0; }
+        // Lag and drift both shift the target relative to the robot by velocity x time
+        double leadSeconds = LEAD_LAG_SECONDS + getFlightTime( getShootDistance(targetX, targetY) );
+        double movingAngle = getShootAngleDeg( targetX - velX * leadSeconds, targetY - velY * leadSeconds );
+        double leadDeg = AngleWrapDegrees( movingAngle - getShootAngleDeg(targetX, targetY) )
+                       - turnRate * LEAD_LAG_SECONDS;
+        return Math.max( -LEAD_MAX_DEG, Math.min(LEAD_MAX_DEG, leadDeg) );
+    } // getShootLeadDeg
+
+    /*--------------------------------------------------------------------------------------------*/
     public double AngleWrapDegrees(double angleDegrees) {
         while (angleDegrees < -180.0) {
             angleDegrees += 360.0;
@@ -829,6 +878,14 @@ public class HardwareBuzzBot
         }
         return angleDegrees;
     } // AngleWrapDegrees
+
+    /*--------------------------------------------------------------------------------------------*/
+    // Hive cells only open outward (away from midfield).  Are we on the open side of the cell at
+    // this X location?  (no shot is possible from the closed side)
+    public boolean isOutsideCell(double cellX) {
+        double robotX = robotGlobalXCoordinatePosition;
+        return (cellX > 0) ? (robotX > cellX) : (robotX < cellX);
+    } // isOutsideCell
 
     /*--------------------------------------------------------------------------------------------*/
     private double calculateShootTargetX(Alliance alliance) {
