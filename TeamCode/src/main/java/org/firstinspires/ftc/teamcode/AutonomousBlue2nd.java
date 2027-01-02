@@ -40,9 +40,25 @@ public class AutonomousBlue2nd extends AutonomousBase {
         if( opModeIsActive() ) {  // don't call this if they hit STOP instead of RUN
 //         testOdometryDrive();
 //         testFindFieldCenter(4); // blue 2nd
-           // AUTONOMOUS ROUTINE:  The following method is our main autonomous.
-           mainAutonomous();
-        }
+           // AUTONOMOUS ROUTINE:  The following methods are our main autonomous
+           switch( shoot1st_program ) {
+               case 1 :
+//                CoordinatedThreeTip();			   
+                  break;
+               case 2:
+//                SoloTwoTip();
+                  break;
+               case 3: 
+                  ShootPreloadAndPark();
+                  break;
+               case 4:
+                  OnlyPark();
+                  break;
+               default:
+                  break;
+           } // switch
+           
+        } // opModeIsActive
 
         robot.limelightStop();
         
@@ -52,17 +68,14 @@ public class AutonomousBlue2nd extends AutonomousBase {
     } /* runOpMode() */
 
     /*--------------------------------------------------------------------------------------------*/
-    /* Autonomous Shoot First (symmetric for RED or BLUE)                                         */
-    /*   1 Score preloads                                                                         */
-    /*   2 Collect from tick marks (1, 2)                                                         */
-    /*   3 Drive back to launch zone                                                              */
-    /*   4 Score collected balls                                                                  */
     /*--------------------------------------------------------------------------------------------*/
-    private void mainAutonomous() {
+    /* Shoot 2nd Autonomous Routine #3 (shoot preloads and then park)                             */
+    /*--------------------------------------------------------------------------------------------*/
+    private void ShootPreloadAndPark() {
         double targetAngleDegrees = -14.0;   // shoot 2nd hive pollen preload angle
         double shooterVelocity = 1390.0;     // shoot 2nd pollen turret velocity
 
-        // Start the autonomous timer so we know how much time is remaining when cycling samples
+        // Start the autonomous timer so we know how much time is remaining when we park
         autonomousTimer.reset();
 
         // drive forward 3" so not touching the wall when we fire up the shooter (vibration!)
@@ -78,8 +91,8 @@ public class AutonomousBlue2nd extends AutonomousBase {
         // give the flywheel 3sec to spin up
         sleep( 3000 );
 
-        // Wait up to 10 sec for hive to tip, and then score
-        for( int i=0; i<100; i++) {
+        // Wait up to 6 sec for hive to tip, and then shoot preload balls
+        for( int i=0; i<60; i++) {
             performEveryLoopAuto();
             updateAprilTagTelemetry(true );
             if( robot.blueAudienceUp ) break;
@@ -89,10 +102,10 @@ public class AutonomousBlue2nd extends AutonomousBase {
         // Limelight can see the AprilTags "up" before hive is fully up.  Give it time...
         sleep( 1500 );
 
-        // Shoot the 4 preload balls (7sec)
+        // Shoot the 4 preload balls (4sec)
         robot.injectorMotorP(0.4 );
         robot.transportMotor.setPower( robot.TRANSPORT_SHOOT);
-        sleep( 7000 );
+        sleep( 4000 );
 
         // shut off shooter/injector
         robot.shooterMotorsSetVelocity( 0.0 );
@@ -106,6 +119,32 @@ public class AutonomousBlue2nd extends AutonomousBase {
         // ensure motors are turned off even if we run out of time
         robot.driveTrainMotorsZero();
         sleep(1000);
-    } // mainAutonomous
+    } // ShootPreloadAndPark
+
+    /*--------------------------------------------------------------------------------------------*/
+    /* Shoot 2nd Autonomous Routine #4 (only park)                                                */
+    /*--------------------------------------------------------------------------------------------*/
+    private void OnlyPark() {
+
+        // drive forward 3" so not touching the wall when we navigate
+        driveToPosition(-59.0, -6.2, 0.0, DRIVE_SPEED_40, TURN_SPEED_15, DRIVE_TO);
+
+        // lower collector (but with flower bar still up)
+        robot.flowerServo.setPosition(robot.FLOWER_SERVO_BAR_UP);
+
+        // Do we have an additional pause before parking?
+        if( waitBeforePL > 0 ) {
+            sleep( waitBeforePL * 500 );
+        }
+
+       // Drive to parking area via waypoint so we can strafe into position safely
+        driveToPosition(-52.2, -6.2, 0.0, DRIVE_SPEED_70, TURN_SPEED_15, DRIVE_THRU);
+        driveToPosition(-46.7, -31.2, +90.0, DRIVE_SPEED_70, TURN_SPEED_60, DRIVE_THRU);
+        driveToPosition(-51.6, -56.2, +90.0, DRIVE_SPEED_40, TURN_SPEED_20, DRIVE_TO);
+
+        // ensure motors are turned off even if we run out of time
+        robot.driveTrainMotorsZero();
+        sleep(1000);
+    } // OnlyPark
 
 } /* AutonomousBlue2nd */
